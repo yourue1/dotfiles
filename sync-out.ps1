@@ -127,11 +127,14 @@ if (Test-Path -LiteralPath $svc) {
     }
 }
 
-& git -C $repo add -A
-$staged = & git -C $repo diff --cached
+& git -C $repo add -A 2>&1 | Out-Null
+$oldEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+$staged = (& git -C $repo diff --cached 2>&1 | Out-String)
+$ErrorActionPreference = $oldEap
 $tokenPattern = 'gho_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY'
 if ($staged -match $tokenPattern) {
-    & git -C $repo reset | Out-Null
+    Invoke-Git @('-C', $repo, 'reset') | Out-Null
     throw 'aborted: a credential-looking string is staged'
 }
 Write-Host '  no credentials staged'
@@ -139,21 +142,24 @@ Write-Host '  no credentials staged'
 if (-not $Message) { $Message = "sync: $(Get-Date -Format 'yyyy-MM-dd HH:mm') from $env:COMPUTERNAME" }
 
 Write-Host '== Git ==' -ForegroundColor Cyan
-& git -C $repo status --short
-$dirty = (& git -C $repo status --porcelain) -ne ''
-if (-not $dirty) {
+Invoke-Git @('-C', $repo, 'status', '--short') | Out-Null
+$oldEap = $ErrorActionPreference
+$ErrorActionPreference = 'Continue'
+$porcelain = (& git -C $repo status --porcelain 2>&1 | Out-String).Trim()
+$ErrorActionPreference = $oldEap
+if (-not $porcelain) {
     Write-Host '  nothing to commit'
     return
 }
 
-& git -C $repo commit -m $Message
-if ($LASTEXITCODE -ne 0) { throw 'commit failed' }
+$code = Invoke-Git @('-C', $repo, 'commit', '-m', $Message)
+if ($code -ne 0) { throw 'commit failed' }
 
 if ($NoPush) {
     Write-Host '  committed locally (-NoPush)'
 }
 else {
-    & git -C $repo push
-    if ($LASTEXITCODE -ne 0) { throw 'push failed' }
-    & git -C $repo status --short --branch
+    $code = Invoke-Git @('-C', $repo, 'push')
+    if ($code -ne 0) { throw 'push failed' }
+    Invoke-Git @('-C', $repo, 'status', '--short', '--branch') | Out-Null
 }

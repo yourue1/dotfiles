@@ -247,6 +247,22 @@ function Write-Utf8NoBom {
     [IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding($false)))
 }
 
+# Run git without tripping over PowerShell 5.1 turning progress output on
+# stderr into a terminating error. Returns the real exit code.
+function Invoke-Git {
+    param([string[]]$Arguments)
+
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    try {
+        & git @Arguments 2>&1 | ForEach-Object { Write-Host $_ }
+        return $LASTEXITCODE
+    }
+    finally {
+        $ErrorActionPreference = $old
+    }
+}
+
 # Apply the tracked git config key by key, so machine-local keys
 # (core.editor, credential.helper, http.*) survive on this machine.
 function Merge-GitConfig {
