@@ -130,9 +130,9 @@ if (Test-Path -LiteralPath $svc) {
     }
 }
 
-& git -C $repo add -A 2>&1 | Out-Null
 $oldEap = $ErrorActionPreference
 $ErrorActionPreference = 'Continue'
+& git -C $repo add -A 2>&1 | Out-Null
 $staged = (& git -C $repo diff --cached 2>&1 | Out-String)
 $ErrorActionPreference = $oldEap
 $tokenPattern = 'gho_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY'

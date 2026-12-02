@@ -43,9 +43,9 @@ if (-not $Session) {
 
 Write-Host "handoff session: $Session" -ForegroundColor Cyan
 
-$syncArgs = @('-WithSession', '-Session', $Session)
-if ($Sanitize) { $syncArgs += '-Sanitize' }
-if ($NoPush)   { $syncArgs += '-NoPush' }
-if ($Message)  { $syncArgs += @('-Message', $Message) }
+$syncArgs = @{ WithSession = $true; Session = $Session }
+if ($Sanitize) { $syncArgs['Sanitize'] = $true }
+if ($NoPush)   { $syncArgs['NoPush'] = $true }
+if ($Message)  { $syncArgs['Message'] = $Message }
 
 & (Join-Path $PSScriptRoot 'sync-out.ps1') @syncArgs

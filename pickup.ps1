@@ -19,8 +19,8 @@ Write-Host '== Pull ==' -ForegroundColor Cyan
 $code = Invoke-Git @('-C', $repo, 'pull', '--ff-only')
 if ($code -ne 0) { throw "git pull failed - resolve manually in $repo" }
 
-$bootArgs = @()
-if ($SkipGitConfig) { $bootArgs += '-SkipGitConfig' }
+$bootArgs = @{}
+if ($SkipGitConfig) { $bootArgs['SkipGitConfig'] = $true }
 & (Join-Path $repo 'bootstrap.ps1') @bootArgs
 
 $latest = Get-ChildItem -LiteralPath (Join-Path $repo 'sessions') -Filter *.json -File -ErrorAction SilentlyContinue |
