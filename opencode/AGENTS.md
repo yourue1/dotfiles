@@ -3,7 +3,7 @@
 ## Environment (Windows)
 
 - Shell is PowerShell on Windows. Do not rely on the current directory: pass paths explicitly (`git -C <repo> ...`, `gh repo create <slug> --source <repo> ...`, or `workdir` on the shell tool).
-- `gh` is on `PATH` (`C:\Users\<user>\AppData\Local\GitHubCLI\bin\gh.exe`). If it is not found, use that full path instead.
+- `gh` is on `PATH` when installed. If it is not found, check `C:\Program Files\GitHub CLI\gh.exe` and `%LOCALAPPDATA%\GitHubCLI\bin\gh.exe`, add that folder to `PATH`, or call the full path. Verify with `gh auth status` instead of guessing.
 - The home directory and the Desktop/Downloads/Documents roots are not projects. Never run `git init`, `git add -A`, or recursive scans there; operate only inside the specific project folder the user names or opens.
 - Verify with commands instead of guessing: `git -C <repo> status --short --branch`, `git -C <repo> remote -v`, `gh auth status`.
 
@@ -63,3 +63,13 @@ After a freshly bootstrapped project has its initial commit and no remote:
 Do not ask before the first private publish of a freshly bootstrapped project; that is the expected default. Ask before publishing an existing project, changing repository visibility, or pushing to a different account or organization.
 
 A local repository with no remote that you did not just bootstrap: ask once ("publish this as a private repo?") rather than leaving it silently local.
+
+## Dotfiles sync (this machine)
+
+`~/.config/opencode` is a checkout of `yourue1/dotfiles`; the tracked payload lives in `opencode/` and `git/`. The two machines are meant to run the same config, so:
+
+- After changing global config (`AGENTS.md`, `opencode.json`, agents, commands, skills, plugins, themes, `~/.gitconfig`): run `.\sync-out.ps1` to copy it into the repo, commit, and push.
+- `.\sync-out.ps1 -Check` only reports drift, no writes.
+- To pick up the other machine's changes: `git pull`, then `.\bootstrap.ps1` (it backs up changed files and imports the newest session).
+- Never commit `service.json`, auth/tokens, or `*.bak-*`; the scripts already exclude them.
+
