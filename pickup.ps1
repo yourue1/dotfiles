@@ -1,7 +1,7 @@
 # One-command start-of-work pickup on this machine.
-# Pulls the latest sync, applies config, imports the newest exported session
-# and shows how to resume it (or resumes directly with -Resume).
-# Usage:  .\pickup.ps1 [-SkipGitConfig] [-Resume]
+# Pulls the latest config, pulls (or first-time clones) the workspace, imports
+# the newest exported session and resumes it; with -Resume the OpenCode TUI
+# launches directly. Usage:  .\pickup.ps1 [-SkipGitConfig] [-Resume]
 # Works from any directory:
 #   & "$HOME\.config\opencode\pickup.ps1"
 [CmdletBinding()]
@@ -23,27 +23,37 @@ $bootArgs = @{}
 if ($SkipGitConfig) { $bootArgs['SkipGitConfig'] = $true }
 & (Join-Path $repo 'bootstrap.ps1') @bootArgs
 
+Sync-WorkspaceIn
+
 $latest = Get-ChildItem -LiteralPath (Join-Path $repo 'sessions') -Filter *.json -File -ErrorAction SilentlyContinue |
     Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
-if ($latest) {
-    $id = [IO.Path]::GetFileNameWithoutExtension($latest.Name)
-    $dir = Get-SessionImportDirectory $latest.FullName
-
+if (-not $latest) {
+    Write-Host ''
+    Write-Host 'No session export in the repo yet.' -ForegroundColor Green
     if ($Resume) {
-        Write-Host ''
-        Write-Host "== Resume ==" -ForegroundColor Cyan
+        $dir = if (Test-Path -LiteralPath $script:WorkspaceDir) { $script:WorkspaceDir } else { $env:USERPROFILE }
         Push-Location $dir
-        try { & opencode -s $id } finally { Pop-Location }
+        try { & opencode } finally { Pop-Location }
     }
     else {
-        Write-Host ''
-        Write-Host 'Resume the conversation:' -ForegroundColor Green
-        Write-Host "  cd `"$dir`""
-        Write-Host "  opencode -s $id"
+        Write-Host "Start fresh:  cd `"$script:WorkspaceDir`"; opencode"
     }
+    return
+}
+
+$id = [IO.Path]::GetFileNameWithoutExtension($latest.Name)
+$dir = Get-SessionImportDirectory $latest.FullName
+
+if ($Resume) {
+    Write-Host ''
+    Write-Host "== Resume ==" -ForegroundColor Cyan
+    Push-Location $dir
+    try { & opencode -s $id } finally { Pop-Location }
 }
 else {
     Write-Host ''
-    Write-Host 'No session export in the repo yet - just run: opencode' -ForegroundColor Green
+    Write-Host 'Resume the conversation:' -ForegroundColor Green
+    Write-Host "  cd `"$dir`""
+    Write-Host "  opencode -s $id"
 }

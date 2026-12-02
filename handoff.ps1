@@ -49,3 +49,9 @@ if ($NoPush)   { $syncArgs['NoPush'] = $true }
 if ($Message)  { $syncArgs['Message'] = $Message }
 
 & (Join-Path $PSScriptRoot 'sync-out.ps1') @syncArgs
+
+Write-Host '== Workspace ==' -ForegroundColor Cyan
+Sync-WorkspaceOut
+
+Write-Host ''
+Write-Host 'Handoff done - the other machine can now run pickup.' -ForegroundColor Green

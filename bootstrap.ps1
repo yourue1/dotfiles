@@ -77,6 +77,21 @@ if (-not $SkipGitConfig) {
 Write-Host '== OpenCode CLI ==' -ForegroundColor Cyan
 Ensure-OpencodeCli
 
+Write-Host '== Desktop shortcuts ==' -ForegroundColor Cyan
+$desktop = [Environment]::GetFolderPath('Desktop')
+foreach ($name in @('handoff.bat', 'pickup.bat')) {
+    $src = Join-Path $repo $name
+    if (-not (Test-Path -LiteralPath $src)) { continue }
+    $dst = Join-Path $desktop $name
+    if (Test-SameFile $src $dst) {
+        Write-Host "  ok $name (already current)"
+    }
+    else {
+        Copy-Item -LiteralPath $src -Destination $dst -Force
+        Write-Host "  ok $name -> $desktop"
+    }
+}
+
 $sessionId = $null
 $importDir = $null
 if (-not $SkipSession) {

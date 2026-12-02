@@ -73,3 +73,22 @@ A local repository with no remote that you did not just bootstrap: ask once ("pu
 - To pick up the other machine's changes: `git pull`, then `.\bootstrap.ps1` (it backs up changed files and imports the newest session).
 - Never commit `service.json`, auth/tokens, or `*.bak-*`; the scripts already exclude them.
 
+## Two-machine workflow (workspace + handoff/pickup)
+
+The user works across two computers (only one at a time) and wants ChatGPT-like
+continuity. Setup already in place — use it, do not reinvent:
+
+- Light projects live in `%USERPROFILE%\opencode`, a single private monorepo
+  (`yourue1/opencode`) that must stay OUTSIDE OneDrive. Heavy projects
+  (node_modules, datasets) get split into their own repos instead.
+- End of work on a machine: `handoff` (Desktop `handoff.bat` or
+  `handoff.ps1`) — exports the current/newest session, syncs config, then
+  commits and pushes the workspace automatically.
+- Start of work on the other machine: `pickup` (Desktop `pickup.bat` or
+  `pickup.ps1 -Resume`) — pulls config, pulls/clones the workspace, imports
+  the session into the right directory and reopens the TUI.
+- Session exports land in `sessions/` of this repo; the import remaps the
+  other machine's `C:\Users\<name>\...` prefix onto this machine's profile.
+- Never commit secrets or `node_modules` into the workspace repo.
+
+

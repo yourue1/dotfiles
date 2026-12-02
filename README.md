@@ -4,25 +4,31 @@ Mục tiêu: máy ở nhà và máy ở cty chạy **cùng một môi trường 
 `AGENTS.md`, agent, command, skill, plugin, theme, cài đặt TUI và `.gitconfig`.
 Sửa ở máy nào thì máy kia `pull` về là giống.
 
-## Trao đổi máy kiểu ChatGPT (2 lệnh)
+## Trao đổi máy kiểu ChatGPT (double-click là xong)
+
+Cả 2 lệnh đều có sẵn file `.bat` trên **Desktop** (bất kỳ máy nào đã bootstrap):
+double-click `handoff.bat` khi xong việc, double-click `pickup.bat` khi sang
+máy kia — không cần gõ lệnh nào.
 
 Xong việc ở máy này (đóng OpenCode lại cũng được — session nằm trong service,
 không mất):
 
 ```powershell
-& "$HOME\.config\opencode\handoff.ps1"
-# export phiên đang mở / mới nhất + config, commit, push
+& "$HOME\.config\opencode\handoff.ps1"   # hoặc double-click handoff.bat
+# export phiên đang mở / mới nhất + config + workspace, commit, push
 # chỉ định phiên khác: handoff.ps1 -Session <id>
 ```
 
-Sang máy kia, mở PowerShell lên chạy 1 lệnh:
+Sang máy kia:
 
 ```powershell
-& "$HOME\.config\opencode\pickup.ps1"
-# pull + áp config + import phiên, in ra lệnh resume
-# hoặc mở luôn TUI tiếp tục chat: pickup.ps1 -Resume
+& "$HOME\.config\opencode\pickup.ps1"    # hoặc double-click pickup.bat
+# pull + áp config + pull/clone workspace + import phiên + mở lại TUI
 ```
 
+- **Workspace** `%USERPROFILE%\opencode` = 1 repo private duy nhất
+  (`github.com/yourue1/opencode`) chứa các project nhẹ; handoff tự commit +
+  push, pickup tự pull (lần đầu trên máy mới thì tự clone).
 - `handoff.ps1` tự chọn phiên: ưu tiên phiên đang chạy (khi gọi từ trong
   opencode), không có thì lấy phiên cập nhật gần nhất.
 - `pickup.ps1` import session về **đúng thư mục gốc**; nếu thư mục thuộc user
@@ -30,7 +36,7 @@ Sang máy kia, mở PowerShell lên chạy 1 lệnh:
   không thấy thì về home.
 - Chỉ 1 máy làm việc tại 1 thời điểm thì không bao giờ xung đột.
 - Sau lần chạy `pickup.ps1` đầu tiên, 2 máy đã cùng script — từ đó mỗi lần
-  chuyển máy chỉ cần 2 lệnh này.
+  chuyển máy chỉ cần 2 cú double-click.
 
 ## Cái gì được sync
 

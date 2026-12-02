@@ -279,6 +279,56 @@ function Merge-GitConfig {
     }
 }
 
+# Personal workspace monorepo synced between machines (see README).
+$script:WorkspaceDir = Join-Path $env:USERPROFILE 'opencode'
+$script:WorkspaceRepo = 'https://github.com/yourue1/opencode'
+
+# Commit and push the workspace repo when it has local changes.
+function Sync-WorkspaceOut {
+    if (-not (Test-Path -LiteralPath (Join-Path $script:WorkspaceDir '.git'))) {
+        Write-Warning "  workspace is not a git repo yet: $($script:WorkspaceDir)"
+        return
+    }
+
+    $old = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $porcelain = (& git -C $script:WorkspaceDir status --porcelain 2>&1 | Out-String).Trim()
+    $ErrorActionPreference = $old
+    if (-not $porcelain) {
+        Write-Host '  workspace: no changes'
+        return
+    }
+
+    Invoke-Git @('-C', $script:WorkspaceDir, 'add', '-A') | Out-Null
+    $msg = "workspace: $(Get-Date -Format 'yyyy-MM-dd HH:mm') from $env:COMPUTERNAME"
+    $code = Invoke-Git @('-C', $script:WorkspaceDir, 'commit', '-m', $msg)
+    if ($code -ne 0) { throw 'workspace commit failed' }
+    $code = Invoke-Git @('-C', $script:WorkspaceDir, 'push')
+    if ($code -ne 0) { throw "workspace push failed - resolve manually in $($script:WorkspaceDir)" }
+}
+
+# Pull the workspace repo, cloning it on a machine that does not have it yet.
+function Sync-WorkspaceIn {
+    if (Test-Path -LiteralPath (Join-Path $script:WorkspaceDir '.git')) {
+        Write-Host '== Workspace ==' -ForegroundColor Cyan
+        $code = Invoke-Git @('-C', $script:WorkspaceDir, 'pull', '--ff-only')
+        if ($code -ne 0) {
+            Write-Warning "  workspace pull failed - resolve manually in $($script:WorkspaceDir)"
+        }
+        return
+    }
+
+    if (-not $script:WorkspaceRepo) { return }
+
+    Write-Host '== Workspace ==' -ForegroundColor Cyan
+    if (Test-Path -LiteralPath $script:WorkspaceDir) {
+        Write-Warning "  $($script:WorkspaceDir) exists but is not a git repo - not cloning over it"
+        return
+    }
+    $code = Invoke-Git @('clone', $script:WorkspaceRepo, $script:WorkspaceDir)
+    if ($code -ne 0) { throw "workspace clone failed: $script:WorkspaceRepo" }
+}
+
 # Pick the directory to import a session export into: keep the original
 # directory when it exists on this machine, remap another machine's
 # user-profile prefix (e.g. C:\Users\<other-user>\...) onto this machine's
