@@ -16,6 +16,15 @@ Bộ cấu hình tối thiểu để dựng lại môi trường làm việc Ope
 
 ## Máy mới — 3 bước
 
+Chuẩn bị (nếu máy trắng):
+
+```powershell
+winget install --id Git.Git -e
+# cài OpenCode theo hướng dẫn tại https://opencode.ai  (bản này: C:\Tools\OpenCode\opencode.exe)
+```
+
+Rồi:
+
 ```powershell
 git clone https://github.com/yourue1/dotfiles C:\Tools\dotfiles
 cd C:\Tools\dotfiles
