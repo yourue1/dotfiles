@@ -1,17 +1,49 @@
-# machine-specific opencode state (contains service secret)
-service.json
-auth.json
-*.bak-*
+# opencode-github-sync — machine-local, never committed
+opencode-sync.jsonc
+opencode-sync.overrides.jsonc
+.opencode-sync.lock
 
-# OS / editor noise
+# Runtime / generated
+node_modules/
+bun.lock
+logs/
+**/__pycache__/
+*.pyc
+
+# Session storage lives in _sessions/ as portable shards.
+# The raw database is far too large for git and cannot be merged.
+_data/opencode.db
+_data/opencode.db-shm
+_data/opencode.db-wal
+_data/bin/
+_data/log/
+_data/tool-output/
+_data/snapshot/
+_data/storage/session
+_data/storage/session_diff
+
+# Machine-local UI state and the autosync runtime state
+_state/session.json
+_state/opencode-sync-autosync.json
+_state/opencode-sync-autosync.json.tmp
+
+# OpenCode 2 machine files: the background-service record (URL, pid and a
+# plaintext password, in both the config and the state directory), lock files
+# and per-machine histories
+/service.json
+_state/service.json
+_state/locks/
+_state/**/locks/
+_state/**/*.lock
+_state/pty/
+_state/latest/tui/
+_state/prompt-history.jsonl
+_state/frecency.jsonl
+
+# Empty directories recreated by OpenCode at runtime
+plugin/
+
+# OS files
 .DS_Store
 Thumbs.db
 desktop.ini
-.vscode/
-.idea/
-*.swp
-*~
-
-# logs & temp
-*.log
-tmp/
