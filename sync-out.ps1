@@ -91,9 +91,12 @@ if ($gitConfigChanged) {
     Write-Host '  out .gitconfig (portable keys only)'
 }
 
-if ($WithSession -and $Session) {
+if ($WithSession) {
     Write-Host '== Session export ==' -ForegroundColor Cyan
-    if (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
+    if (-not $Session) {
+        Write-Warning '  no session id - pass -Session <id>, or use handoff.ps1 which picks the active/newest one'
+    }
+    elseif (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
         Write-Warning '  opencode not on PATH, session skipped'
     }
     else {

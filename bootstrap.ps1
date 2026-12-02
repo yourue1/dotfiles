@@ -78,6 +78,7 @@ Write-Host '== OpenCode CLI ==' -ForegroundColor Cyan
 Ensure-OpencodeCli
 
 $sessionId = $null
+$importDir = $null
 if (-not $SkipSession) {
     Write-Host '== Session ==' -ForegroundColor Cyan
     $latest = Get-ChildItem -LiteralPath (Join-Path $repo 'sessions') -Filter *.json -File -ErrorAction SilentlyContinue |
@@ -90,10 +91,11 @@ if (-not $SkipSession) {
         Write-Warning "  opencode is not on PATH - import later: opencode session import `"$($latest.FullName)`""
     }
     else {
-        $out = & opencode session import $latest.FullName --directory $env:USERPROFILE 2>&1
+        $importDir = Get-SessionImportDirectory $latest.FullName
+        $out = & opencode session import $latest.FullName --directory $importDir 2>&1
         if ($LASTEXITCODE -eq 0) {
             $sessionId = [IO.Path]::GetFileNameWithoutExtension($latest.Name)
-            Write-Host "  imported $($latest.Name)"
+            Write-Host "  imported $($latest.Name) -> $importDir"
         }
         else {
             Write-Warning "  import skipped: $out"
@@ -108,7 +110,8 @@ Write-Host ''
 Write-Host 'Next steps:'
 Write-Host '  1) opencode auth login        # tokens are never in this repo'
 if ($sessionId) {
-    Write-Host "  2) opencode -s $sessionId"
+    Write-Host "  2) cd `"$importDir`""
+    Write-Host "     opencode -s $sessionId"
 }
 else {
     Write-Host '  2) opencode'

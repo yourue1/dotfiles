@@ -4,6 +4,34 @@ Mục tiêu: máy ở nhà và máy ở cty chạy **cùng một môi trường 
 `AGENTS.md`, agent, command, skill, plugin, theme, cài đặt TUI và `.gitconfig`.
 Sửa ở máy nào thì máy kia `pull` về là giống.
 
+## Trao đổi máy kiểu ChatGPT (2 lệnh)
+
+Xong việc ở máy này (đóng OpenCode lại cũng được — session nằm trong service,
+không mất):
+
+```powershell
+& "$HOME\.config\opencode\handoff.ps1"
+# export phiên đang mở / mới nhất + config, commit, push
+# chỉ định phiên khác: handoff.ps1 -Session <id>
+```
+
+Sang máy kia, mở PowerShell lên chạy 1 lệnh:
+
+```powershell
+& "$HOME\.config\opencode\pickup.ps1"
+# pull + áp config + import phiên, in ra lệnh resume
+# hoặc mở luôn TUI tiếp tục chat: pickup.ps1 -Resume
+```
+
+- `handoff.ps1` tự chọn phiên: ưu tiên phiên đang chạy (khi gọi từ trong
+  opencode), không có thì lấy phiên cập nhật gần nhất.
+- `pickup.ps1` import session về **đúng thư mục gốc**; nếu thư mục thuộc user
+  của máy kia (`C:\Users\<user máy kia>\...`) thì tự map sang user máy này,
+  không thấy thì về home.
+- Chỉ 1 máy làm việc tại 1 thời điểm thì không bao giờ xung đột.
+- Sau lần chạy `pickup.ps1` đầu tiên, 2 máy đã cùng script — từ đó mỗi lần
+  chuyển máy chỉ cần 2 lệnh này.
+
 ## Cái gì được sync
 
 | Trên máy (live) | Trong repo | Ghi chú |
@@ -18,7 +46,10 @@ Sửa ở máy nào thì máy kia `pull` về là giống.
 **Không bao giờ sync:** `service.json` (chứa mật khẩu service), token/auth
 (`opencode auth login` lại trên từng máy), `node_modules`, log, `_state/`, `_data/`.
 
-## Máy đang dùng repo
+## Máy đang dùng repo (lệnh gốc, thủ công)
+
+Đây là các lệnh thành phần nếu muốn điều khiển từng bước (bình thường chỉ cần
+`handoff.ps1` / `pickup.ps1` ở trên):
 
 ```powershell
 cd ~\.config\opencode
@@ -32,7 +63,7 @@ Sửa config xong thì đẩy lên:
 ```powershell
 .\sync-out.ps1                  # copy live -> repo, commit, push
 .\sync-out.ps1 -Check           # chỉ xem máy có lệch repo không
-.\sync-out.ps1 -WithSession     # kèm export phiên đang chạy (mặc định tắt)
+.\sync-out.ps1 -WithSession     # kèm export phiên (mặc định tắt)
 ```
 
 `sync-out.ps1` tự quét credential trước khi commit: thấy token là dừng, không push.

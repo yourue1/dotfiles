@@ -278,3 +278,35 @@ function Merge-GitConfig {
         if ($LASTEXITCODE -ne 0) { throw "git config failed for $($kv[0])" }
     }
 }
+
+# Pick the directory to import a session export into: keep the original
+# directory when it exists on this machine, remap another machine's
+# user-profile prefix (e.g. C:\Users\<other-user>\...) onto this machine's
+# profile, and fall back to the home directory.
+function Get-SessionImportDirectory {
+    param([string]$ExportFile)
+
+    $target = $env:USERPROFILE
+    $original = $null
+
+    try {
+        $json = Get-Content -LiteralPath $ExportFile -Raw -Encoding UTF8 | ConvertFrom-Json
+        $original = $json.info.location.directory
+    }
+    catch {
+        $original = $null
+    }
+
+    if ($original) {
+        if (Test-Path -LiteralPath $original) {
+            $target = $original
+        }
+        elseif ($original -match '^[A-Za-z]:[\\/]+Users[\\/]+[^\\/]+[\\/]*(.*)$') {
+            $rest = ($Matches[1] -replace '/', '\')
+            $mapped = if ($rest) { Join-Path $env:USERPROFILE $rest } else { $env:USERPROFILE }
+            if (Test-Path -LiteralPath $mapped) { $target = $mapped }
+        }
+    }
+
+    return $target
+}
