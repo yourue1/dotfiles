@@ -1,12 +1,10 @@
-[core]
-	editor = \"C:\\Users\\le van sang\\AppData\\Local\\Programs\\Microsoft VS Code\\bin\\code\" --wait
 [filter "lfs"]
-	required = true
 	clean = git-lfs clean -- %f
-	smudge = git-lfs smudge -- %f
 	process = git-lfs filter-process
-[user]
-	name = yourue1
-	email = thangmay.hanoi.vn@gmail.com
+	required = true
+	smudge = git-lfs smudge -- %f
 [init]
-	defaultBranch = main
+	defaultbranch = main
+[user]
+	email = thangmay.hanoi.vn@gmail.com
+	name = yourue1

@@ -1,84 +1,151 @@
-# Push current OpenCode config + session back into this repo.
-# Usage:  .\sync-out.ps1 [-Message "..." ] [-Session ses_xxx] [-NoPush]
+# Capture this machine's live OpenCode config into the repo and publish it.
+# Usage:  .\sync-out.ps1 [-Message "..."] [-Check] [-NoPush] [-Prune]
+#                        [-WithSession [-Session id] [-Sanitize]]
 [CmdletBinding()]
 param(
     [string]$Message,
     [string]$Session = $env:OPENCODE_SESSION_ID,
+    [switch]$WithSession,
+    [switch]$Sanitize,
+    [switch]$Check,
+    [switch]$Prune,
     [switch]$NoPush
 )
 
 $ErrorActionPreference = 'Stop'
-$repo = $PSScriptRoot
-$homeDir = $env:USERPROFILE
-$cfgDir = Join-Path $homeDir '.config\opencode'
+. (Join-Path $PSScriptRoot 'sync-common.ps1')
 
-function Sync-File([string]$src, [string]$dstDir) {
-    if (-not (Test-Path -LiteralPath $src)) { Write-Warning "missing: $src"; return }
-    New-Item -ItemType Directory -Force -Path $dstDir | Out-Null
-    Copy-Item -LiteralPath $src -Destination $dstDir -Force
-    Write-Host "  out $([IO.Path]::GetFileName($src))"
+$repo = $PSScriptRoot
+$live = $script:LiveDir
+
+if (-not (Test-Path -LiteralPath $live)) {
+    throw "live config not found: $live"
 }
 
-Write-Host '== Collecting config ==' -ForegroundColor Cyan
-Sync-File (Join-Path $cfgDir 'AGENTS.md') (Join-Path $repo 'opencode')
-Sync-File (Join-Path $cfgDir 'opencode.json') (Join-Path $repo 'opencode')
-Get-ChildItem -LiteralPath (Join-Path $cfgDir 'agents') -Filter *.md -File -ErrorAction SilentlyContinue |
-    ForEach-Object { Sync-File $_.FullName (Join-Path $repo 'opencode\agents') }
-Sync-File (Join-Path $homeDir '.gitconfig') (Join-Path $repo 'git')
+$liveFiles = Get-TrackedFiles $live
+$repoFiles = Get-RepoPayloadFiles $repo
 
-if ($Session) {
-    Write-Host '== Exporting session ==' -ForegroundColor Cyan
+$changed = New-Object System.Collections.Generic.List[object]
+$same = 0
+
+foreach ($file in $liveFiles) {
+    $target = Get-RepoPath $repo $file.Rel
+    if (-not $target) { continue }
+    if (Test-SameFile $file.Full $target) { $same++; continue }
+    $changed.Add([pscustomobject]@{ Source = $file.Full; Target = $target; Rel = $file.Rel })
+}
+
+$stale = New-Object System.Collections.Generic.List[object]
+foreach ($file in $repoFiles) {
+    $liveTarget = Get-LivePath $live $file.RepoRel
+    if (-not $liveTarget -or -not (Test-Path -LiteralPath $liveTarget)) {
+        $stale.Add($file)
+    }
+}
+
+$gitConfigSource = Join-Path $env:USERPROFILE '.gitconfig'
+$gitConfigTarget = Join-Path $repo 'git\.gitconfig'
+$gitConfigText = New-GitConfigText (Get-PortableGitConfigMap $gitConfigSource)
+$gitConfigChanged = $false
+if ($gitConfigText) {
+    $current = if (Test-Path -LiteralPath $gitConfigTarget) { [IO.File]::ReadAllText($gitConfigTarget) } else { '' }
+    $gitConfigChanged = ($current -ne $gitConfigText)
+}
+
+if ($Check) {
+    Write-Host '== Drift (live -> repo) ==' -ForegroundColor Cyan
+    foreach ($c in $changed) { Write-Host "  changed : $($c.Rel)" }
+    foreach ($s in $stale) { Write-Host "  repo-only: $($s.RepoRel)  (deleted on this machine)" }
+    if ($gitConfigChanged) { Write-Host '  changed : .gitconfig (portable keys)' }
+    if ($changed.Count -eq 0 -and $stale.Count -eq 0 -and -not $gitConfigChanged) {
+        Write-Host '  no drift - machines are in sync'
+    }
+    Write-Host "  unchanged: $same"
+    return
+}
+
+Write-Host '== Config files ==' -ForegroundColor Cyan
+foreach ($c in $changed) {
+    $destDir = Split-Path -Parent $c.Target
+    if ($destDir) { New-Item -ItemType Directory -Force -Path $destDir | Out-Null }
+    Copy-Item -LiteralPath $c.Source -Destination $c.Target -Force
+    Write-Host "  out $($c.Rel)"
+}
+if ($changed.Count -eq 0) { Write-Host '  no changes' }
+
+if ($stale.Count -gt 0) {
+    if ($Prune) {
+        foreach ($s in $stale) {
+            Remove-Item -LiteralPath $s.Full -Force
+            Write-Host "  pruned $($s.RepoRel)"
+        }
+    }
+    else {
+        foreach ($s in $stale) { Write-Warning "  live missing for $($s.RepoRel) - use -Prune to delete it from the repo" }
+    }
+}
+
+if ($gitConfigChanged) {
+    Write-Host '== Git config ==' -ForegroundColor Cyan
+    Write-Utf8NoBom -Path $gitConfigTarget -Text $gitConfigText
+    Write-Host '  out .gitconfig (portable keys only)'
+}
+
+if ($WithSession -and $Session) {
+    Write-Host '== Session export ==' -ForegroundColor Cyan
     if (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
         Write-Warning '  opencode not on PATH, session skipped'
     }
     else {
-        New-Item -ItemType Directory -Force -Path (Join-Path $repo 'sessions') | Out-Null
-        $out = Join-Path $repo "sessions\$Session.json"
-        # cmd redirection keeps opencode's raw UTF-8 output
-        cmd /c "opencode session export $Session > `"$out`""
+        $dir = Join-Path $repo 'sessions'
+        New-Item -ItemType Directory -Force -Path $dir | Out-Null
+        $out = Join-Path $dir "$Session.json"
+        $cmdArgs = @('session', 'export', $Session)
+        if ($Sanitize) { $cmdArgs += '--sanitize' }
+        cmd /c "opencode $($cmdArgs -join ' ') > `"$out`""
         if ($LASTEXITCODE -eq 0) {
             Write-Host "  out sessions/$Session.json ($('{0:N0}' -f ((Get-Item $out).Length / 1KB)) KB)"
         }
         else {
-            Write-Warning "  export failed (exit $LASTEXITCODE)"
+            Write-Warning '  export failed'
         }
     }
 }
 
-# Scrub this machine's opencode service secret if it leaked into a transcript,
-# and refuse to commit real-looking tokens.
 Write-Host '== Safety scan ==' -ForegroundColor Cyan
-$svc = Join-Path $cfgDir 'service.json'
+$svc = Join-Path $live 'service.json'
 if (Test-Path -LiteralPath $svc) {
     $secret = (Get-Content -LiteralPath $svc -Raw | ConvertFrom-Json).password
     if ($secret) {
         Get-ChildItem -LiteralPath (Join-Path $repo 'sessions') -Filter *.json -File -ErrorAction SilentlyContinue | ForEach-Object {
             $raw = [IO.File]::ReadAllText($_.FullName)
             if ($raw.Contains($secret)) {
-                $scrubbed = $raw.Replace($secret, '[REDACTED:machine-service-password]')
-                [IO.File]::WriteAllText($_.FullName, $scrubbed, (New-Object System.Text.UTF8Encoding($false)))
+                Write-Utf8NoBom -Path $_.FullName -Text $raw.Replace($secret, '[REDACTED:machine-service-password]')
                 Write-Host "  scrubbed machine secret in $($_.Name)"
             }
         }
     }
 }
-$tokenHit = Select-String -Path (Join-Path $repo 'sessions\*.json') -Pattern 'gho_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|sk-[A-Za-z0-9]{20,}|BEGIN [A-Z ]*PRIVATE KEY' -AllMatches -ErrorAction SilentlyContinue
-if ($tokenHit) {
-    Write-Warning 'possible credentials found in session exports - not committing'
-    $tokenHit | ForEach-Object { Write-Warning "  $($_.Filename):$($_.LineNumber)" }
-    throw 'aborted: credential pattern detected'
-}
 
-if (-not $Message) { $Message = "sync: $(Get-Date -Format 'yyyy-MM-dd HH:mm')" }
+& git -C $repo add -A
+$staged = & git -C $repo diff --cached
+$tokenPattern = 'gho_[A-Za-z0-9]{20,}|ghp_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}|sk-[A-Za-z0-9_-]{20,}|AKIA[0-9A-Z]{16}|BEGIN [A-Z ]*PRIVATE KEY'
+if ($staged -match $tokenPattern) {
+    & git -C $repo reset | Out-Null
+    throw 'aborted: a credential-looking string is staged'
+}
+Write-Host '  no credentials staged'
+
+if (-not $Message) { $Message = "sync: $(Get-Date -Format 'yyyy-MM-dd HH:mm') from $env:COMPUTERNAME" }
 
 Write-Host '== Git ==' -ForegroundColor Cyan
-& git -C $repo add -A
 & git -C $repo status --short
 $dirty = (& git -C $repo status --porcelain) -ne ''
 if (-not $dirty) {
     Write-Host '  nothing to commit'
     return
 }
+
 & git -C $repo commit -m $Message
 if ($LASTEXITCODE -ne 0) { throw 'commit failed' }
 

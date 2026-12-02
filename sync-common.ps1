@@ -1,0 +1,241 @@
+# Shared item map + helpers for bootstrap.ps1 and sync-out.ps1.
+# The repo is the source of truth; the live config is ~/.config/opencode.
+# Every entry maps a live path (relative to the config dir) to the repo path.
+
+$ErrorActionPreference = 'Stop'
+
+$script:LiveDir = Join-Path $env:USERPROFILE '.config\opencode'
+
+# live path -> repo path. Keep this table in one place so pull and push can
+# never disagree about what "the environment" is.
+$script:SyncItems = @(
+    @{ Live = 'AGENTS.md';      Repo = 'opencode/AGENTS.md';      Kind = 'file' }
+    @{ Live = 'opencode.json';  Repo = 'opencode/opencode.json';  Kind = 'file' }
+    @{ Live = 'opencode.jsonc'; Repo = 'opencode/opencode.jsonc'; Kind = 'file' }
+    @{ Live = 'cli.json';       Repo = 'opencode/cli.json';       Kind = 'file' }
+    @{ Live = 'agents';         Repo = 'opencode/agents';         Kind = 'dir'  }
+    @{ Live = 'commands';       Repo = 'opencode/commands';       Kind = 'dir'  }
+    @{ Live = 'skills';         Repo = 'opencode/skills';         Kind = 'dir'  }
+    @{ Live = 'plugins';        Repo = 'opencode/plugins';        Kind = 'dir'  }
+    @{ Live = 'themes';         Repo = 'opencode/themes';         Kind = 'dir'  }
+    @{ Live = 'plugin';         Repo = 'opencode/plugin';         Kind = 'dir'  }
+)
+
+# Never sync dependencies or VCS internals out of a directory item.
+$script:ExcludedDirPattern = '[\\/](node_modules|\.git|__pycache__|\.venv|\.cache)([\\/]|$)'
+
+function Test-ExcludedPath {
+    param([string]$Path)
+    return ($Path -match $script:ExcludedDirPattern)
+}
+
+function ConvertTo-SlashPath {
+    param([string]$Path)
+    return ($Path -replace '\\', '/')
+}
+
+function Get-RelativePath {
+    param([string]$Root, [string]$Full)
+    $rel = $Full.Substring($Root.Length).TrimStart('\', '/')
+    return (ConvertTo-SlashPath $rel)
+}
+
+# Enumerate every file under $Root that belongs to a mapped item.
+# Returns objects with Rel (slash path, e.g. 'agents/planner.md') and Full.
+function Get-TrackedFiles {
+    param([string]$Root)
+
+    $result = New-Object System.Collections.Generic.List[object]
+    foreach ($item in $script:SyncItems) {
+        $path = Join-Path $Root $item.Live
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+
+        if ($item.Kind -eq 'file') {
+            $result.Add([pscustomobject]@{ Rel = $item.Live; Full = (Resolve-Path -LiteralPath $path).Path })
+            continue
+        }
+
+        $base = (Resolve-Path -LiteralPath $path).Path
+        Get-ChildItem -LiteralPath $base -Recurse -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { -not (Test-ExcludedPath $_.FullName) } |
+            ForEach-Object {
+                $result.Add([pscustomobject]@{ Rel = (Get-RelativePath $Root $_.FullName); Full = $_.FullName })
+            }
+    }
+    return $result
+}
+
+# Map a live-relative path to its destination inside the repo.
+function Get-RepoPath {
+    param([string]$RepoRoot, [string]$Rel)
+
+    foreach ($item in $script:SyncItems) {
+        if ($Rel -eq $item.Live) {
+            return (Join-Path $RepoRoot (ConvertTo-SlashPath $item.Repo))
+        }
+        if ($Rel.StartsWith($item.Live + '/')) {
+            $mapped = $item.Repo + $Rel.Substring($item.Live.Length)
+            return (Join-Path $RepoRoot (ConvertTo-SlashPath $mapped))
+        }
+    }
+    return $null
+}
+
+# Map a repo-relative path back to its live destination.
+function Get-LivePath {
+    param([string]$LiveRoot, [string]$RepoRel)
+
+    foreach ($item in $script:SyncItems) {
+        if ($RepoRel -eq $item.Repo) {
+            return (Join-Path $LiveRoot (ConvertTo-SlashPath $item.Live))
+        }
+        if ($RepoRel.StartsWith($item.Repo + '/')) {
+            $mapped = $item.Live + $RepoRel.Substring($item.Repo.Length)
+            return (Join-Path $LiveRoot (ConvertTo-SlashPath $mapped))
+        }
+    }
+    return $null
+}
+
+function Test-SameFile {
+    param([string]$Left, [string]$Right)
+    if (-not (Test-Path -LiteralPath $Left)) { return $false }
+    if (-not (Test-Path -LiteralPath $Right)) { return $false }
+    return ((Get-FileHash -LiteralPath $Left -Algorithm SHA256).Hash -eq
+            (Get-FileHash -LiteralPath $Right -Algorithm SHA256).Hash)
+}
+
+function Copy-WithBackup {
+    param(
+        [string]$Source,
+        [string]$Destination,
+        [string]$Stamp
+    )
+
+    $destDir = Split-Path -Parent $Destination
+    if ($destDir) { New-Item -ItemType Directory -Force -Path $destDir | Out-Null }
+
+    if (Test-Path -LiteralPath $Destination) {
+        $bak = "$Destination.bak-$Stamp"
+        Copy-Item -LiteralPath $Destination -Destination $bak -Force
+    }
+    Copy-Item -LiteralPath $Source -Destination $Destination -Force
+}
+
+# Enumerate the payload tracked inside the repo (paths like
+# 'opencode/agents/planner.md') and return RepoRel + Full.
+function Get-RepoPayloadFiles {
+    param([string]$RepoRoot)
+
+    $result = New-Object System.Collections.Generic.List[object]
+    foreach ($item in $script:SyncItems) {
+        $path = Join-Path $RepoRoot (ConvertTo-SlashPath $item.Repo)
+        if (-not (Test-Path -LiteralPath $path)) { continue }
+
+        if ($item.Kind -eq 'file') {
+            $result.Add([pscustomobject]@{ RepoRel = $item.Repo; Full = (Resolve-Path -LiteralPath $path).Path })
+            continue
+        }
+
+        $base = (Resolve-Path -LiteralPath $path).Path
+        Get-ChildItem -LiteralPath $base -Recurse -File -Force -ErrorAction SilentlyContinue |
+            Where-Object { -not (Test-ExcludedPath $_.FullName) } |
+            ForEach-Object {
+                $rel = ConvertTo-SlashPath $_.FullName.Substring($base.Length).TrimStart('\', '/')
+                $result.Add([pscustomobject]@{ RepoRel = "$($item.Repo)/$rel"; Full = $_.FullName })
+            }
+    }
+    return $result
+}
+
+# Make `opencode` resolvable when only the desktop app is installed.
+function Ensure-OpencodeCli {
+    if (Get-Command opencode -ErrorAction SilentlyContinue) { return }
+
+    $candidates = @(
+        (Join-Path $env:LOCALAPPDATA 'Programs\ai.opencode.desktop\resources\opencode-cli.exe'),
+        'C:\Tools\OpenCode\opencode.exe'
+    )
+    $exe = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
+    if (-not $exe) {
+        Write-Warning '  opencode CLI not found - install it, then rerun with the CLI on PATH'
+        return
+    }
+
+    $bin = Join-Path $env:LOCALAPPDATA 'opencode\bin'
+    New-Item -ItemType Directory -Force -Path $bin | Out-Null
+    $shim = Join-Path $bin 'opencode.cmd'
+    Set-Content -LiteralPath $shim -Value ('@echo off' + "`r`n" + '"' + $exe + '" %*') -Encoding ascii
+
+    $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
+    if ($userPath -notlike "*$bin*") {
+        [Environment]::SetEnvironmentVariable('Path', ($userPath.TrimEnd(';') + ';' + $bin), 'User')
+        Write-Host "  added $bin to user PATH"
+    }
+    $env:PATH = "$bin;$env:PATH"
+    Write-Host "  created CLI shim: $shim"
+}
+
+# Portable git keys from any config file: drops values that belong to one
+# machine (editor, credential helpers, proxies, ssh, signing).
+function Get-PortableGitConfigMap {
+    param([string]$File)
+
+    $map = @{}
+    if (-not (Test-Path -LiteralPath $File)) { return $map }
+
+    $lines = & git config --file $File --list
+    if ($LASTEXITCODE -ne 0) { return $map }
+
+    foreach ($line in $lines) {
+        if ($line -notmatch '=') { continue }
+        $k, $v = $line -split '=', 2
+        $key = $k.ToLowerInvariant()
+        if ($key -match '^(core\.editor|core\.excludesfile|credential\.|http\.|url\.|gpg\.|difftool\.|mergetool\.)') { continue }
+        $map[$key] = $v
+    }
+    return $map
+}
+
+# Render the portable keys to canonical git-config text (stable order, so two
+# machines produce byte-identical files).
+function New-GitConfigText {
+    param([hashtable]$Map)
+
+    if (-not $Map -or $Map.Count -eq 0) { return $null }
+
+    $tmp = Join-Path ([IO.Path]::GetTempPath()) ('opencode-gitconfig-' + [guid]::NewGuid().ToString('N'))
+    try {
+        foreach ($key in ($Map.Keys | Sort-Object)) {
+            & git config --file $tmp $key $Map[$key]
+            if ($LASTEXITCODE -ne 0) { throw "git config failed for $key" }
+        }
+        return ([IO.File]::ReadAllText($tmp))
+    }
+    finally {
+        Remove-Item -LiteralPath $tmp -Force -ErrorAction SilentlyContinue
+    }
+}
+
+function Write-Utf8NoBom {
+    param([string]$Path, [string]$Text)
+    $dir = Split-Path -Parent $Path
+    if ($dir) { New-Item -ItemType Directory -Force -Path $dir | Out-Null }
+    [IO.File]::WriteAllText($Path, $Text, (New-Object System.Text.UTF8Encoding($false)))
+}
+
+# Apply the tracked git config key by key, so machine-local keys
+# (core.editor, credential.helper, http.*) survive on this machine.
+function Merge-GitConfig {
+    param([string]$TrackedFile)
+
+    $pairs = & git config --file $TrackedFile --list
+    if ($LASTEXITCODE -ne 0) { throw "cannot read $TrackedFile" }
+
+    foreach ($pair in $pairs) {
+        $kv = $pair -split '=', 2
+        if ($kv.Count -lt 2 -or [string]::IsNullOrEmpty($kv[0])) { continue }
+        & git config --global $kv[0] $kv[1]
+        if ($LASTEXITCODE -ne 0) { throw "git config failed for $($kv[0])" }
+    }
+}

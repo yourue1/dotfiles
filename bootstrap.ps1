@@ -1,4 +1,4 @@
-# Restore this machine's OpenCode + Git environment from this repo.
+# Apply this repo to the live OpenCode config on this machine.
 # Usage:  .\bootstrap.ps1 [-SkipGitConfig] [-SkipSession]
 [CmdletBinding()]
 param(
@@ -7,93 +7,99 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
+. (Join-Path $PSScriptRoot 'sync-common.ps1')
+
 $repo = $PSScriptRoot
-$homeDir = $env:USERPROFILE
+$live = $script:LiveDir
 $stamp = Get-Date -Format 'yyyyMMdd-HHmmss'
-$copied = New-Object System.Collections.Generic.List[string]
+$copied = 0
+$unchanged = 0
 
-function Backup-IfExists([string]$Path) {
-    if (Test-Path -LiteralPath $Path) {
-        $bak = "$Path.bak-$stamp"
-        Copy-Item -LiteralPath $Path -Destination $bak -Recurse -Force
-        Write-Host "    backup -> $(Split-Path -Leaf $bak)"
+Write-Host '== Config files ==' -ForegroundColor Cyan
+New-Item -ItemType Directory -Force -Path $live | Out-Null
+
+foreach ($file in Get-RepoPayloadFiles $repo) {
+    $target = Get-LivePath $live $file.RepoRel
+    if (-not $target) { continue }
+
+    if (Test-SameFile $file.Full $target) {
+        $unchanged++
+        continue
     }
-}
 
-Write-Host '== OpenCode config ==' -ForegroundColor Cyan
-$cfgDir = Join-Path $homeDir '.config\opencode'
-$agentsDir = Join-Path $cfgDir 'agents'
-New-Item -ItemType Directory -Force -Path $agentsDir | Out-Null
-
-foreach ($name in @('AGENTS.md', 'opencode.json')) {
-    $src = Join-Path $repo "opencode\$name"
-    if (-not (Test-Path -LiteralPath $src)) { Write-Warning "missing source: $src"; continue }
-    $dst = Join-Path $cfgDir $name
-    Backup-IfExists $dst
-    Copy-Item -LiteralPath $src -Destination $dst -Force
-    Write-Host "  ok $name"
-    $copied.Add($dst)
+    Copy-WithBackup -Source $file.Full -Destination $target -Stamp $stamp
+    Write-Host "  ok $($file.RepoRel) -> $([IO.Path]::GetFileName($target))"
+    $copied++
 }
-
-$agentFiles = Get-ChildItem -LiteralPath (Join-Path $repo 'opencode\agents') -Filter *.md -File -ErrorAction SilentlyContinue
-foreach ($f in $agentFiles) {
-    $dst = Join-Path $agentsDir $f.Name
-    Backup-IfExists $dst
-    Copy-Item -LiteralPath $f.FullName -Destination $dst -Force
-    Write-Host "  ok agents/$($f.Name)"
-    $copied.Add($dst)
-}
+Write-Host "  copied $copied, unchanged $unchanged"
 
 if (-not $SkipGitConfig) {
     Write-Host '== Git config ==' -ForegroundColor Cyan
-    $gc = Join-Path $repo 'git\.gitconfig'
-    if (Test-Path -LiteralPath $gc) {
-        $dst = Join-Path $homeDir '.gitconfig'
-        Backup-IfExists $dst
-        Copy-Item -LiteralPath $gc -Destination $dst -Force
-        Write-Host '  ok .gitconfig'
-        $copied.Add($dst)
+    $tracked = Join-Path $repo 'git\.gitconfig'
+    if (Test-Path -LiteralPath $tracked) {
+        $homeConfig = Join-Path $env:USERPROFILE '.gitconfig'
+        if (Test-Path -LiteralPath $homeConfig) {
+            $bak = "$homeConfig.bak-$stamp"
+            Copy-Item -LiteralPath $homeConfig -Destination $bak -Force
+            Write-Host "  backup -> $(Split-Path -Leaf $bak)"
+        }
+        Merge-GitConfig -TrackedFile $tracked
+        Write-Host '  merged shared keys (user, init, filters)'
     }
     else {
-        Write-Warning "missing source: $gc"
+        Write-Warning "  missing $tracked"
+    }
+
+    # Editor is per-machine: only fill it in when this machine has none.
+    $editor = & git config --global --get core.editor
+    if (-not $editor) {
+        if (Get-Command code -ErrorAction SilentlyContinue) {
+            & git config --global core.editor 'code --wait'
+            Write-Host '  set core.editor = code --wait'
+        }
+        else {
+            Write-Host '  core.editor left unset (no VS Code on PATH)'
+        }
     }
 }
 
+Write-Host '== OpenCode CLI ==' -ForegroundColor Cyan
+Ensure-OpencodeCli
+
 $sessionId = $null
 if (-not $SkipSession) {
-    Write-Host '== Sessions ==' -ForegroundColor Cyan
+    Write-Host '== Session ==' -ForegroundColor Cyan
     $latest = Get-ChildItem -LiteralPath (Join-Path $repo 'sessions') -Filter *.json -File -ErrorAction SilentlyContinue |
         Sort-Object LastWriteTime -Descending | Select-Object -First 1
 
     if (-not $latest) {
-        Write-Host '  no session file in repo, skipped'
+        Write-Host '  no session export in repo'
     }
     elseif (-not (Get-Command opencode -ErrorAction SilentlyContinue)) {
-        Write-Warning '  opencode is not on PATH - install it, then run: opencode session import <file>'
-        Write-Host "  pending file: $($latest.FullName)"
+        Write-Warning "  opencode is not on PATH - import later: opencode session import `"$($latest.FullName)`""
     }
     else {
-        & opencode session import $latest.FullName
+        $out = & opencode session import $latest.FullName --directory $env:USERPROFILE 2>&1
         if ($LASTEXITCODE -eq 0) {
             $sessionId = [IO.Path]::GetFileNameWithoutExtension($latest.Name)
-            Write-Host "  ok imported $($latest.Name) ($('{0:N0}' -f ($latest.Length / 1KB)) KB)"
+            Write-Host "  imported $($latest.Name)"
         }
         else {
-            Write-Warning "  import failed (exit $LASTEXITCODE) for $($latest.FullName)"
+            Write-Warning "  import skipped: $out"
         }
     }
 }
 
 Write-Host ''
 Write-Host '== Done ==' -ForegroundColor Green
-Write-Host "files restored: $($copied.Count)"
+Write-Host "files copied: $copied (unchanged: $unchanged)"
 Write-Host ''
 Write-Host 'Next steps:'
-Write-Host '  1) opencode auth login            # keys are NOT in this repo'
+Write-Host '  1) opencode auth login        # tokens are never in this repo'
 if ($sessionId) {
     Write-Host "  2) opencode -s $sessionId"
 }
 else {
     Write-Host '  2) opencode'
 }
-Write-Host '  3) verify: opencode models'
+Write-Host '  3) opencode models            # confirm the provider is wired up'

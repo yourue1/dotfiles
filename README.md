@@ -1,62 +1,82 @@
-# dotfiles — môi trường OpenCode + Git
+# dotfiles — OpenCode + Git giống nhau giữa các máy
 
-Bộ cấu hình tối thiểu để dựng lại môi trường làm việc OpenCode trên máy khác trong ~1 phút.
+Mục tiêu: máy ở nhà và máy ở cty chạy **cùng một môi trường làm việc** — cùng
+`AGENTS.md`, agent, command, skill, plugin, theme, cài đặt TUI và `.gitconfig`.
+Sửa ở máy nào thì máy kia `pull` về là giống.
 
-## Nội dung
+## Cái gì được sync
 
-| Đường dẫn | Là gì | Đích trên máy mới |
+| Trên máy (live) | Trong repo | Ghi chú |
 |---|---|---|
-| `opencode/AGENTS.md` | bộ luật vận hành toàn cục | `~/.config/opencode/AGENTS.md` |
-| `opencode/opencode.json` | config chính (default_agent: planner) | `~/.config/opencode/opencode.json` |
-| `opencode/agents/*.md` | agent `planner`, `builder` | `~/.config/opencode/agents/` |
-| `git/.gitconfig` | user, editor, defaultBranch, LFS | `~/.gitconfig` |
-| `sessions/*.json` | export phiên chat để đọc tiếp trên máy khác | import bằng `opencode session import` |
+| `~/.config/opencode/AGENTS.md` | `opencode/AGENTS.md` | luật vận hành toàn cục |
+| `~/.config/opencode/opencode.json(c)` | `opencode/opencode.json(c)` | config server, agent mặc định |
+| `~/.config/opencode/cli.json` | `opencode/cli.json` | theme, keybinds, giao diện TUI |
+| `agents/`, `commands/`, `skills/`, `plugins/`, `plugin/`, `themes/` | `opencode/<tên>/` | định nghĩa agent, lệnh, skill, plugin, theme |
+| `~/.gitconfig` | `git/.gitconfig` | chỉ key dùng chung |
+| `sessions/<id>.json` | `sessions/` | tuỳ chọn, chỉ khi `-WithSession` |
 
-**Không** commit: `~/.config/opencode/service.json` (chứa secret của background service, mỗi máy một khác), `~/.vscode/extensions` (235 MB, cài lại bằng danh sách), `~/.cache`, token/auth.
+**Không bao giờ sync:** `service.json` (chứa mật khẩu service), token/auth
+(`opencode auth login` lại trên từng máy), `node_modules`, log, `_state/`, `_data/`.
 
-## Máy mới — 3 bước
-
-Chuẩn bị (nếu máy trắng):
+## Máy đang dùng repo
 
 ```powershell
-winget install --id Git.Git -e
-# cài OpenCode theo hướng dẫn tại https://opencode.ai  (bản này: C:\Tools\OpenCode\opencode.exe)
+cd ~\.config\opencode
+
+git pull              # lấy thay đổi từ máy kia
+.\bootstrap.ps1       # áp vào máy: backup file cũ, merge .gitconfig, import session mới nhất
 ```
 
-Rồi:
+Sửa config xong thì đẩy lên:
 
 ```powershell
-git clone https://github.com/yourue1/dotfiles C:\Tools\dotfiles
-cd C:\Tools\dotfiles
+.\sync-out.ps1                  # copy live -> repo, commit, push
+.\sync-out.ps1 -Check           # chỉ xem máy có lệch repo không
+.\sync-out.ps1 -WithSession     # kèm export phiên đang chạy (mặc định tắt)
+```
+
+`sync-out.ps1` tự quét credential trước khi commit: thấy token là dừng, không push.
+
+## Máy mới
+
+1. Cài Git và OpenCode.
+2. Clone đúng vào thư mục config rồi chạy bootstrap:
+
+```powershell
+git clone https://github.com/yourue1/dotfiles "$env:USERPROFILE\.config\opencode"
+cd "$env:USERPROFILE\.config\opencode"
 .\bootstrap.ps1
 ```
 
-Script sẽ copy config vào `~/.config/opencode` (file cũ được backup thành `*.bak-<timestamp>`), khôi phục `.gitconfig`, và import phiên mới nhất trong `sessions/`.
-
-Sau đó:
+Nếu `~/.config/opencode` đã tồn tại (OpenCode vừa chạy lần đầu), clone ra chỗ
+khác rồi bootstrap từ đó — script sẽ copy vào đúng chỗ và backup file cũ:
 
 ```powershell
-opencode auth login          # export KHÔNG mang theo key, phải đăng nhập lại
-opencode -s <session-id>     # mở lại đúng phiên cũ, đọc tiếp lịch sử
+git clone https://github.com/yourue1/dotfiles C:\Tools\dotfiles
+powershell -ExecutionPolicy Bypass -File C:\Tools\dotfiles\bootstrap.ps1
 ```
 
-## Dán prompt này cho agent trên máy mới
-
-> Clone `https://github.com/yourue1/dotfiles` về `C:\Tools\dotfiles`, chạy `C:\Tools\dotfiles\bootstrap.ps1` để khôi phục cấu hình OpenCode và `.gitconfig`, rồi báo lại session id mới nhất trong `C:\Tools\dotfiles\sessions\` để tôi mở tiếp bằng `opencode -s <id>`. Không commit gì thêm.
-
-Lưu ý: agent cần `git` và quyền truy cập repo private (đăng nhập `gh` hoặc dùng PAT).
-
-## Cập nhật ngược lại (máy đang dùng → repo)
-
-Sau khi sửa `AGENTS.md`, thêm agent, hoặc muốn lưu phiên hiện tại:
+3. Đăng nhập lại provider (token không nằm trong repo):
 
 ```powershell
-.\sync-out.ps1                      # export phiên đang chạy + copy config + commit + push
-.\sync-out.ps1 -Message "them agent review"
+opencode auth login
+opencode models
+```
+
+4. Mở lại phiên cũ (nếu có export trong `sessions/`):
+
+```powershell
+opencode -s <session-id>
 ```
 
 ## Ghi chú
 
-- `sessions/*.json` là transcript đầy đủ (có nội dung file, đường dẫn máy cũ). Repo phải để **private**. Nếu buộc phải public: `opencode session export --sanitize`.
-- `projectID` gắn với thư mục làm việc; khi import nên trùng đường dẫn cũ, hoặc dùng `opencode session import <file> --directory <dir>`.
-- Muốn *dùng thẳng* máy cũ thay vì copy: `opencode machine add` (in join string) hoặc `opencode serve` + `--server`.
+- `bootstrap.ps1` tạo `*.bak-<timestamp>` trước khi ghi đè; xong việc xoá được.
+- `core.editor` là per-machine: bootstrap chỉ set `code --wait` khi máy có VS Code,
+  và `sync-out.ps1` bỏ key này khi ghi `git/.gitconfig`.
+- Nếu máy chỉ cài OpenCode Desktop (không có lệnh `opencode`), bootstrap tự tạo
+  shim `%LOCALAPPDATA%\opencode\bin\opencode.cmd` và thêm vào PATH.
+- Repo nên để **private** vì `sessions/` là transcript đầy đủ. Nếu buộc public:
+  `.\sync-out.ps1 -WithSession -Sanitize` để redact nội dung.
+- Repo nằm ngay tại `~/.config/opencode` là cách gọn nhất: `git pull` để cập nhật,
+  `.\sync-out.ps1` để publish, không có bản copy thứ hai nào bị lệch.
