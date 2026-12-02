@@ -1,0 +1,17 @@
+# machine-specific opencode state (contains service secret)
+service.json
+auth.json
+*.bak-*
+
+# OS / editor noise
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*~
+
+# logs & temp
+*.log
+tmp/

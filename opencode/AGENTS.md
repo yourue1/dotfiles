@@ -1,0 +1,65 @@
+# Global instructions
+
+## Environment (Windows)
+
+- Shell is PowerShell on Windows. Do not rely on the current directory: pass paths explicitly (`git -C <repo> ...`, `gh repo create <slug> --source <repo> ...`, or `workdir` on the shell tool).
+- `gh` is on `PATH` (`C:\Users\<user>\AppData\Local\GitHubCLI\bin\gh.exe`). If it is not found, use that full path instead.
+- The home directory and the Desktop/Downloads/Documents roots are not projects. Never run `git init`, `git add -A`, or recursive scans there; operate only inside the specific project folder the user names or opens.
+- Verify with commands instead of guessing: `git -C <repo> status --short --branch`, `git -C <repo> remote -v`, `gh auth status`.
+
+## Git: bootstrap new projects
+
+Check repository state with `git rev-parse --show-toplevel` before assuming anything about version control.
+
+If the workspace is already inside a Git repository, use that repository. Never run `git init` for a subdirectory of an existing repository.
+
+Pre-flight before `git init` — this decides whether you may bootstrap at all:
+
+- If the project is over 50 MB, or most files are binary assets (CAD/DXF/DWG, PSD, video, datasets, archives), do not init silently: ask first and propose ignoring those paths or using Git LFS.
+- Never commit or publish a single file larger than 50 MB.
+
+If the workspace is not a repository and is a real project (source code, documents, a README, or a structured folder of work), bootstrap it without asking:
+
+1. `git init -b main` at the project root.
+2. Create `.gitignore` for the detected stack plus OS/editor noise.
+3. Scan before staging: list files over 5 MB and grep the tree for secrets (`gho_`, `ghp_`, `github_pat_`, `sk-`, `AKIA`, `PRIVATE KEY`, `password =`, `api_key =`). If anything looks like a secret, stop and report it instead of committing.
+4. `git add -A`, then review `git status --short` and `git diff --cached --stat`, then `git commit -m "chore: initial commit"`.
+
+Before the initial commit, confirm an identity exists (`git -C <repo> config user.email`). If it is empty, ask the user instead of inventing one.
+
+Do not initialize Git in the home directory, a Desktop/Downloads root, a temp directory, or a folder of loose one-off files. Ask first when it is unclear whether the folder is a real project.
+
+### .gitignore baseline
+
+Always ignore OS files (`.DS_Store`, `Thumbs.db`, `desktop.ini`), editor state (`.vscode/`, `.idea/`, swap/backup files), secrets and local env (`.env`, `.env.*` except `.env.example`, keys and certificates), dependency folders and build output for the detected stack, logs and temp files, and CAD lock files (`*.bak`, `*.dwl`, `*.dwl2`, `~$*`). Keep dependency lockfiles tracked.
+
+### Safety
+
+- Never commit secrets, credentials, tokens, or private keys. Review `git status` and the staged diff before every commit.
+- Never rewrite published history, force push, hard reset, or delete branches without explicit approval.
+- Ask before pushing a repository that already has a remote, changing remotes, or committing large generated artifacts.
+- Do not change global Git config (`user.name`, `user.email`, etc.).
+- Leave normal work uncommitted unless the user asks for a commit. The bootstrap initial commit and the first private publish are the only automatic commits and pushes, and they belong to the planning agent — never hand them to a subagent.
+- Write focused, imperative commit messages and never commit unrelated work in progress.
+- After bootstrapping, report the repo root, the branch, what was committed, and what was ignored.
+
+## GitHub: publish new projects
+
+The user's personal GitHub account is authenticated through the GitHub CLI (`gh auth status` must show `yourue1`).
+
+If `gh auth status` fails, do not look for workarounds, do not touch tokens, and do not pretend the publish happened: keep the local repository, then state plainly in the report that it is local-only and needs `gh auth login`.
+
+After a freshly bootstrapped project has its initial commit and no remote:
+
+1. Check authentication with `gh auth status`.
+2. Publish automatically as a private repository, passing the path explicitly:
+   `gh repo create <slug> --private --source <repo-root> --remote origin --push`
+3. `<slug>` is the lower-case ASCII slug of the project name: strip Vietnamese diacritics, replace spaces with hyphens, drop other punctuation, for example `ban-ve-cac-cong-trinh`. If the folder name is generic (`New folder`, `test`, `src`, `app`, `project`), derive the slug from the README title or the main entry file instead. If the name is taken, append `-2`, `-3`, and so on.
+4. Verify the result before reporting: `git -C <repo> remote -v` lists `origin`, `gh repo view <slug> --json url,visibility` answers, and the branch tracks `origin/main`. Then report the repository URL.
+5. Public repositories only when the user explicitly asks.
+6. Never publish a repository that contains secrets, credentials, tokens, or a file larger than 50 MB. Report the problem instead of pushing.
+7. Never add a remote to, or publish, a repository that already has one.
+
+Do not ask before the first private publish of a freshly bootstrapped project; that is the expected default. Ask before publishing an existing project, changing repository visibility, or pushing to a different account or organization.
+
+A local repository with no remote that you did not just bootstrap: ask once ("publish this as a private repo?") rather than leaving it silently local.
