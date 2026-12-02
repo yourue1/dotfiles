@@ -38,13 +38,24 @@ if (-not $SkipGitConfig) {
     $tracked = Join-Path $repo 'git\.gitconfig'
     if (Test-Path -LiteralPath $tracked) {
         $homeConfig = Join-Path $env:USERPROFILE '.gitconfig'
-        if (Test-Path -LiteralPath $homeConfig) {
-            $bak = "$homeConfig.bak-$stamp"
-            Copy-Item -LiteralPath $homeConfig -Destination $bak -Force
-            Write-Host "  backup -> $(Split-Path -Leaf $bak)"
+        $trackedMap = Get-GitConfigMap $tracked
+        $homeMap = Get-GitConfigMap $homeConfig
+        $pending = @($trackedMap.Keys | Where-Object {
+            -not $homeMap.ContainsKey($_) -or $homeMap[$_] -ne $trackedMap[$_]
+        })
+
+        if ($pending.Count -eq 0) {
+            Write-Host '  already in sync'
         }
-        Merge-GitConfig -TrackedFile $tracked
-        Write-Host '  merged shared keys (user, init, filters)'
+        else {
+            if (Test-Path -LiteralPath $homeConfig) {
+                $bak = "$homeConfig.bak-$stamp"
+                Copy-Item -LiteralPath $homeConfig -Destination $bak -Force
+                Write-Host "  backup -> $(Split-Path -Leaf $bak)"
+            }
+            Merge-GitConfig -TrackedFile $tracked
+            Write-Host "  merged: $($pending -join ', ')"
+        }
     }
     else {
         Write-Warning "  missing $tracked"

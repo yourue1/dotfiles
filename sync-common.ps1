@@ -152,20 +152,33 @@ function Get-RepoPayloadFiles {
 function Ensure-OpencodeCli {
     if (Get-Command opencode -ErrorAction SilentlyContinue) { return }
 
+    $bin = Join-Path $env:LOCALAPPDATA 'opencode\bin'
+    $shim = Join-Path $bin 'opencode.cmd'
+
     $candidates = @(
         (Join-Path $env:LOCALAPPDATA 'Programs\ai.opencode.desktop\resources\opencode-cli.exe'),
         'C:\Tools\OpenCode\opencode.exe'
     )
     $exe = $candidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
-    if (-not $exe) {
+
+    if ($exe) {
+        $expected = '@echo off' + "`r`n" + '"' + $exe + '" %*'
+        if (-not (Test-Path -LiteralPath $shim) -or ([IO.File]::ReadAllText($shim) -ne $expected + "`r`n")) {
+            New-Item -ItemType Directory -Force -Path $bin | Out-Null
+            Set-Content -LiteralPath $shim -Value $expected -Encoding ascii
+            Write-Host "  created CLI shim: $shim"
+        }
+        else {
+            Write-Host '  CLI shim already present'
+        }
+    }
+    elseif (Test-Path -LiteralPath $shim) {
+        Write-Host '  CLI shim already present'
+    }
+    else {
         Write-Warning '  opencode CLI not found - install it, then rerun with the CLI on PATH'
         return
     }
-
-    $bin = Join-Path $env:LOCALAPPDATA 'opencode\bin'
-    New-Item -ItemType Directory -Force -Path $bin | Out-Null
-    $shim = Join-Path $bin 'opencode.cmd'
-    Set-Content -LiteralPath $shim -Value ('@echo off' + "`r`n" + '"' + $exe + '" %*') -Encoding ascii
 
     $userPath = [Environment]::GetEnvironmentVariable('Path', 'User')
     if ($userPath -notlike "*$bin*") {
@@ -173,12 +186,10 @@ function Ensure-OpencodeCli {
         Write-Host "  added $bin to user PATH"
     }
     $env:PATH = "$bin;$env:PATH"
-    Write-Host "  created CLI shim: $shim"
 }
 
-# Portable git keys from any config file: drops values that belong to one
-# machine (editor, credential helpers, proxies, ssh, signing).
-function Get-PortableGitConfigMap {
+# Raw key/value map from any git config file (lower-cased keys).
+function Get-GitConfigMap {
     param([string]$File)
 
     $map = @{}
@@ -190,9 +201,21 @@ function Get-PortableGitConfigMap {
     foreach ($line in $lines) {
         if ($line -notmatch '=') { continue }
         $k, $v = $line -split '=', 2
-        $key = $k.ToLowerInvariant()
+        $map[$k.ToLowerInvariant()] = $v
+    }
+    return $map
+}
+
+# Portable git keys from any config file: drops values that belong to one
+# machine (editor, credential helpers, proxies, ssh, signing).
+function Get-PortableGitConfigMap {
+    param([string]$File)
+
+    $map = @{}
+    foreach ($entry in (Get-GitConfigMap $File).GetEnumerator()) {
+        $key = $entry.Key
         if ($key -match '^(core\.editor|core\.excludesfile|credential\.|http\.|url\.|gpg\.|difftool\.|mergetool\.)') { continue }
-        $map[$key] = $v
+        $map[$key] = $entry.Value
     }
     return $map
 }
