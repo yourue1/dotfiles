@@ -71,6 +71,10 @@ opencode -s <session-id>
 
 ## Ghi chú
 
+- Chiều đồng bộ là **live → repo** khi chạy `sync-out.ps1`, nên đừng sửa trực tiếp
+  file trong `opencode/` (lần sync sau sẽ ghi đè). Muốn sửa: sửa file live
+  (`~/.config/opencode/AGENTS.md`, ...) rồi chạy `.\sync-out.ps1`; hoặc sửa trong
+  repo rồi chạy `.\bootstrap.ps1` để đẩy ra live.
 - `bootstrap.ps1` tạo `*.bak-<timestamp>` trước khi ghi đè; xong việc xoá được.
 - `core.editor` là per-machine: bootstrap chỉ set `code --wait` khi máy có VS Code,
   và `sync-out.ps1` bỏ key này khi ghi `git/.gitconfig`.
