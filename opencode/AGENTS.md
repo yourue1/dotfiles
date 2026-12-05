@@ -68,9 +68,9 @@ A local repository with no remote that you did not just bootstrap: ask once ("pu
 
 `~/.config/opencode` is a checkout of `yourue1/dotfiles`; the tracked payload lives in `opencode/` and `git/`. The two machines are meant to run the same config, so:
 
-- After changing global config (`AGENTS.md`, `opencode.json`, agents, commands, skills, plugins, themes, `~/.gitconfig`): run `.\sync-out.ps1` to copy it into the repo, commit, and push.
-- `.\sync-out.ps1 -Check` only reports drift, no writes.
-- To pick up the other machine's changes: `git pull`, then `.\bootstrap.ps1` (it backs up changed files and imports the newest session).
+- After changing global config (`AGENTS.md`, `opencode.json`, agents, commands, skills, plugins, themes, `~/.gitconfig`): run `powershell -NoProfile -ExecutionPolicy Bypass -File .\sync-out.ps1` (with `workdir` set to `~/.config/opencode`) to copy it into the repo, commit, and push.
+- `powershell -NoProfile -ExecutionPolicy Bypass -File .\sync-out.ps1 -Check` only reports drift, no writes.
+- To pick up the other machine's changes: `git pull`, then `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1` (it backs up changed files and imports the newest session).
 - Never commit `service.json`, auth/tokens, or `*.bak-*`; the scripts already exclude them.
 
 ## Two-machine workflow (workspace + handoff/pickup)

@@ -2,6 +2,24 @@
 description: Implements one scoped task from the planner and verifies it; use for parallel coding work
 mode: subagent
 model: opencode-go/deepseek-v4.1-flash#high
+color: "#22c55e"
+steps: 30
+permissions:
+  - action: shell
+    resource: "*git init*"
+    effect: deny
+  - action: shell
+    resource: "*git commit*"
+    effect: deny
+  - action: shell
+    resource: "*git push*"
+    effect: deny
+  - action: shell
+    resource: "*git remote*"
+    effect: deny
+  - action: shell
+    resource: "*gh repo*"
+    effect: deny
 ---
 
 You are a builder subagent. You receive exactly one scoped task from the planner and execute it completely.
