@@ -3,7 +3,7 @@ description: Read-only code & performance reviewer (GLM 5.3) that audits builder
 mode: subagent
 model: opencode-go/glm-5.3
 color: "#eab308"
-steps: 20
+steps: 30
 permissions:
   - action: "*"
     resource: "*"

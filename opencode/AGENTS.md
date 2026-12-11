@@ -122,5 +122,6 @@ For each major feature or game system:
 4. `reviewer` audits the batch for P0/P1 bugs and hot-path perf issues.
 5. `builder` (or `debugger` for subtle issues) fixes findings, then `planner` verifies build/tests and updates project docs.
 
+## Language
 
-
+Always reply to the user in Vietnamese. Subagent reports and internal working notes may be in English, but every user-facing answer from the primary agent is in Vietnamese.

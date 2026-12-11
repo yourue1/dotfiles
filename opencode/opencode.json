@@ -2,12 +2,39 @@
   "$schema": "https://opencode.ai/config.json",
   "default_agent": "planner",
   "small_model": "opencode-go/deepseek-v4.1-flash",
-  "agent": {
+  "agents": {
     "explore": {
       "model": "opencode-go/deepseek-v4.1-flash",
-      "steps": 20
+      "steps": 50
     }
   },
+  "permissions": [
+    { "action": "shell", "resource": "*git status*", "effect": "allow" },
+    { "action": "shell", "resource": "*git diff*", "effect": "allow" },
+    { "action": "shell", "resource": "*git log*", "effect": "allow" },
+    { "action": "shell", "resource": "*git show*", "effect": "allow" },
+    { "action": "shell", "resource": "*git rev-parse*", "effect": "allow" },
+    { "action": "shell", "resource": "*gh auth status*", "effect": "allow" },
+    { "action": "shell", "resource": "*gh repo view*", "effect": "allow" },
+    { "action": "shell", "resource": "*npm test*", "effect": "allow" },
+    { "action": "shell", "resource": "*npm run test*", "effect": "allow" },
+    { "action": "shell", "resource": "*npm run build*", "effect": "allow" },
+    { "action": "shell", "resource": "*npm run typecheck*", "effect": "allow" },
+    { "action": "shell", "resource": "*npm run lint*", "effect": "allow" },
+    { "action": "shell", "resource": "*pnpm test*", "effect": "allow" },
+    { "action": "shell", "resource": "*pnpm run test*", "effect": "allow" },
+    { "action": "shell", "resource": "*pnpm run build*", "effect": "allow" },
+    { "action": "shell", "resource": "*pnpm run typecheck*", "effect": "allow" },
+    { "action": "shell", "resource": "*pnpm run lint*", "effect": "allow" },
+    { "action": "shell", "resource": "*tsc --noEmit*", "effect": "allow" },
+    { "action": "shell", "resource": "*go test*", "effect": "allow" },
+    { "action": "shell", "resource": "*go build*", "effect": "allow" },
+    { "action": "shell", "resource": "*go vet*", "effect": "allow" },
+    { "action": "shell", "resource": "*cargo test*", "effect": "allow" },
+    { "action": "shell", "resource": "*cargo build*", "effect": "allow" },
+    { "action": "shell", "resource": "*cargo check*", "effect": "allow" },
+    { "action": "shell", "resource": "*pytest*", "effect": "allow" }
+  ],
   "experimental": {
     "todo": true
   }

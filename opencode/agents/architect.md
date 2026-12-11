@@ -3,7 +3,7 @@ description: Read-only system architect (GLM 5.3) for complex game systems, modu
 mode: subagent
 model: opencode-go/glm-5.3
 color: "#a855f7"
-steps: 20
+steps: 30
 permissions:
   - action: "*"
     resource: "*"
