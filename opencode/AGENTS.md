@@ -91,4 +91,36 @@ continuity. Setup already in place — use it, do not reinvent:
   other machine's `C:\Users\<name>\...` prefix onto this machine's profile.
 - Never commit secrets or `node_modules` into the workspace repo.
 
+## Large projects & game development
+
+### Cost & context discipline
+
+- Keep the primary `planner` context slim: offload broad reads/searches to `explore` (`deepseek-v4.1-flash`), scoped coding to parallel `builder`s (`deepseek-v4.1-flash#high`), and reserve `glm-5.3` subagents (`architect`, `debugger`, `reviewer`) for design, hard bugs, escalations (after 2 failed builder attempts), and milestone reviews.
+- Reference file paths and line ranges in subagent prompts instead of pasting large files or chat history.
+- Keep subagent reports concise (changed files, summary, verification command/result, blockers).
+
+### Project memory (set up once per large project)
+
+When starting or onboarding onto a large game/software project, create and maintain two lightweight files at the project root so fresh subagents ramp up in one read instead of re-scanning the codebase:
+
+- `<project>/AGENTS.md`: tech stack/engine, exact build/run/test/lint commands, directory map, coding conventions, and binary-asset rules.
+- `<project>/docs/ARCHITECTURE.md`: core game loop / system boundaries, key data schemas & save format, invariants, and current milestone status. Keep it short and update it when contracts change.
+
+### Game engineering guardrails (engine-agnostic)
+
+- **Separate simulation from presentation**: Keep core game state, rules, and math decoupled from rendering/UI/engine glue where practical so logic is fast to test and easy to parallelize across builders.
+- **Data-driven tuning**: Put stats, balance numbers, level definitions, and item tables in data/config files instead of hardcoding them in logic.
+- **Protect hot paths**: In per-frame update/tick/render loops, avoid unnecessary allocations, O(n^2) entity scans, redundant queries, or uncleaned listeners/timers/handles. Use delta time (`dt`) or fixed timesteps so physics/logic stay frame-rate independent.
+- **Heavy repos & binary assets**: Large game projects (assets, engine caches, `node_modules`, builds) belong in their own dedicated repository outside `%USERPROFILE%\opencode` and outside OneDrive. Ignore engine caches/build artifacts in `.gitignore`, and plan Git LFS before adding large binary assets (never commit a file over 50 MB).
+
+### Milestone workflow
+
+For each major feature or game system:
+1. `explore` inspects existing touchpoints.
+2. `architect` defines interfaces, invariants, and a disjoint file-ownership plan.
+3. Parallel `builder`s implement independent modules on disjoint files.
+4. `reviewer` audits the batch for P0/P1 bugs and hot-path perf issues.
+5. `builder` (or `debugger` for subtle issues) fixes findings, then `planner` verifies build/tests and updates project docs.
+
+
 
