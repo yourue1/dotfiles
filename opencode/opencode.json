@@ -8,6 +8,16 @@
       "steps": 50
     }
   },
+  "mcp": {
+    "servers": {
+      "chrome-devtools": {
+        "type": "local",
+        "command": ["npx", "-y", "chrome-devtools-mcp@1.16.0"],
+        "enabled": true,
+        "timeout": 120000
+      }
+    }
+  },
   "permissions": [
     { "action": "shell", "resource": "*git status*", "effect": "allow" },
     { "action": "shell", "resource": "*git diff*", "effect": "allow" },
