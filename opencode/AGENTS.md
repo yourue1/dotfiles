@@ -37,9 +37,9 @@ Always ignore OS files (`.DS_Store`, `Thumbs.db`, `desktop.ini`), editor state (
 
 - Never commit secrets, credentials, tokens, or private keys. Review `git status` and the staged diff before every commit.
 - Never rewrite published history, force push, hard reset, or delete branches without explicit approval.
-- Ask before pushing a repository that already has a remote, changing remotes, or committing large generated artifacts.
+- Ask before changing remotes, pushing to a different account or organization, or committing large generated artifacts. Routine end-of-session pushes to the existing `origin` need no approval.
 - Do not change global Git config (`user.name`, `user.email`, etc.).
-- Leave normal work uncommitted unless the user asks for a commit. The bootstrap initial commit and the first private publish are the only automatic commits and pushes, and they belong to the planning agent — never hand them to a subagent.
+- Auto-sync is the default: when a work session on a project ends (the user wraps up, moves on, or asks to push), commit that session's changes with a focused imperative message and push to `origin` without asking. The bootstrap initial commit and the first private publish are also automatic. All commits and pushes belong to the planning agent — never hand them to a subagent.
 - Write focused, imperative commit messages and never commit unrelated work in progress.
 - After bootstrapping, report the repo root, the branch, what was committed, and what was ignored.
 
@@ -60,9 +60,9 @@ After a freshly bootstrapped project has its initial commit and no remote:
 6. Never publish a repository that contains secrets, credentials, tokens, or a file larger than 50 MB. Report the problem instead of pushing.
 7. Never add a remote to, or publish, a repository that already has one.
 
-Do not ask before the first private publish of a freshly bootstrapped project; that is the expected default. Ask before publishing an existing project, changing repository visibility, or pushing to a different account or organization.
+Do not ask before publishing any valid local project — freshly bootstrapped or existing — private auto-publish is the expected default. Ask before changing repository visibility, or pushing to a different account or organization.
 
-A local repository with no remote that you did not just bootstrap: ask once ("publish this as a private repo?") rather than leaving it silently local.
+A valid local repository with no remote (no secrets, no file over 50 MB) — whether just bootstrapped or an existing project — is published **automatically** as a private repository on the user's personal GitHub. Do not ask first; apply the same slug rules and safety checks, verify with `git remote -v` and `gh repo view`, then report the repository URL.
 
 ## Dotfiles sync (this machine)
 
