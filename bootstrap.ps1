@@ -79,7 +79,7 @@ Ensure-OpencodeCli
 
 Write-Host '== Desktop shortcuts ==' -ForegroundColor Cyan
 $desktop = [Environment]::GetFolderPath('Desktop')
-foreach ($name in @('handoff.bat', 'pickup.bat')) {
+foreach ($name in @('handoff.bat', 'pickup.bat', 'sync-opencode.bat')) {
     $src = Join-Path $repo $name
     if (-not (Test-Path -LiteralPath $src)) { continue }
     $dst = Join-Path $desktop $name

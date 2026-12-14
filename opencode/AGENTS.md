@@ -85,13 +85,14 @@ OPTIONAL and routinely forgotten — do NOT depend on it and never block work on
   machine reads those and continues. Chat history is NOT required for continuity.
 - **Agent guidance is the ONLY thing that must cross machines**: `~/.config/opencode` is a
   checkout of `yourue1/dotfiles` and changes often (lessons learned, dispatch discipline).
-  - The agent — never the user — syncs it: after ANY change under `~/.config/opencode`
-    (`AGENTS.md`, `opencode.json`, agents/, commands/, skills/, plugins/, themes/,
-    `~/.gitconfig`), run `powershell -NoProfile -ExecutionPolicy Bypass -File .\sync-out.ps1`
-    (workdir `~/.config/opencode`) IMMEDIATELY — it commits and pushes; no user action needed.
-  - At the START of any session, the agent runs `git -C ~/.config/opencode pull` and, if the
-    pull brings changes, `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1`
-    so this machine picks up the other side's lessons BEFORE doing any work.
+  - **ONE command reconciles everything**: `powershell -NoProfile -ExecutionPolicy Bypass
+    -File .\sync.ps1` (workdir `~/.config/opencode`) — it pushes this machine's drift, pulls
+    the other machine's, and imports into the live config with backups. The AGENT runs it
+    (never the user): at the START of every session, and IMMEDIATELY after any change under
+    `~/.config/opencode` (`AGENTS.md`, `opencode.json`, agents/, commands/, skills/,
+    plugins/, themes/, `~/.gitconfig`). It is idempotent — when in doubt, just run it.
+  - The user can also double-click the Desktop `sync-opencode.bat` shortcut manually, but
+    nothing depends on that.
 - **handoff/pickup** (Desktop scripts) remains available for chat-session continuity only;
   skipping it loses nothing but the chat transcript.
 - Never commit secrets or `node_modules` into any repo.
