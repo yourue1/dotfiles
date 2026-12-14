@@ -37,9 +37,9 @@ Always ignore OS files (`.DS_Store`, `Thumbs.db`, `desktop.ini`), editor state (
 
 - Never commit secrets, credentials, tokens, or private keys. Review `git status` and the staged diff before every commit.
 - Never rewrite published history, force push, hard reset, or delete branches without explicit approval.
-- Ask before changing remotes, pushing to a different account or organization, or committing large generated artifacts. Routine end-of-session pushes to the existing `origin` need no approval.
+- Ask before pushing a repository that already has a remote, changing remotes, or committing large generated artifacts.
 - Do not change global Git config (`user.name`, `user.email`, etc.).
-- Auto-sync is the default: when a work session on a project ends (the user wraps up, moves on, or asks to push), commit that session's changes with a focused imperative message and push to `origin` without asking. The bootstrap initial commit and the first private publish are also automatic. All commits and pushes belong to the planning agent — never hand them to a subagent.
+- Leave normal work uncommitted unless the user asks for a commit. The bootstrap initial commit and the first private publish are the only automatic commits and pushes, and they belong to the planning agent — never hand them to a subagent.
 - Write focused, imperative commit messages and never commit unrelated work in progress.
 - After bootstrapping, report the repo root, the branch, what was committed, and what was ignored.
 
@@ -60,125 +60,35 @@ After a freshly bootstrapped project has its initial commit and no remote:
 6. Never publish a repository that contains secrets, credentials, tokens, or a file larger than 50 MB. Report the problem instead of pushing.
 7. Never add a remote to, or publish, a repository that already has one.
 
-Do not ask before publishing any valid local project — freshly bootstrapped or existing — private auto-publish is the expected default. Ask before changing repository visibility, or pushing to a different account or organization.
+Do not ask before the first private publish of a freshly bootstrapped project; that is the expected default. Ask before publishing an existing project, changing repository visibility, or pushing to a different account or organization.
 
-A valid local repository with no remote (no secrets, no file over 50 MB) — whether just bootstrapped or an existing project — is published **automatically** as a private repository on the user's personal GitHub. Do not ask first; apply the same slug rules and safety checks, verify with `git remote -v` and `gh repo view`, then report the repository URL.
+A local repository with no remote that you did not just bootstrap: ask once ("publish this as a private repo?") rather than leaving it silently local.
 
 ## Dotfiles sync (this machine)
 
 `~/.config/opencode` is a checkout of `yourue1/dotfiles`; the tracked payload lives in `opencode/` and `git/`. The two machines are meant to run the same config, so:
 
-- After changing global config (`AGENTS.md`, `opencode.json`, agents, commands, skills, plugins, themes, `~/.gitconfig`): run `powershell -NoProfile -ExecutionPolicy Bypass -File .\sync-out.ps1` (with `workdir` set to `~/.config/opencode`) to copy it into the repo, commit, and push.
-- `powershell -NoProfile -ExecutionPolicy Bypass -File .\sync-out.ps1 -Check` only reports drift, no writes.
-- To pick up the other machine's changes: `git pull`, then `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1` (it backs up changed files and imports the newest session).
+- After changing global config (`AGENTS.md`, `opencode.json`, agents, commands, skills, plugins, themes, `~/.gitconfig`): run `.\sync-out.ps1` to copy it into the repo, commit, and push.
+- `.\sync-out.ps1 -Check` only reports drift, no writes.
+- To pick up the other machine's changes: `git pull`, then `.\bootstrap.ps1` (it backs up changed files and imports the newest session).
 - Never commit `service.json`, auth/tokens, or `*.bak-*`; the scripts already exclude them.
 
-## Two-machine workflow (simplified 2026-12-14)
+## Two-machine workflow (workspace + handoff/pickup)
 
-The user works across two computers (only one at a time). The old handoff/pickup ceremony is
-OPTIONAL and routinely forgotten — do NOT depend on it and never block work on it:
+The user works across two computers (only one at a time) and wants ChatGPT-like
+continuity. Setup already in place — use it, do not reinvent:
 
-- **Projects**: every real project is its own Git repository on the user's personal GitHub,
-  auto-committed and pushed by the agent at session end (auto-sync policy above). The other
-  machine just clones / pulls. Working state lives IN THE REPO (`AGENTS.md`,
-  `docs/SESSION_HANDOFF.md`, `docs/RULES_ASSUMPTIONS.md`, `reports/`): a fresh session on any
-  machine reads those and continues. Chat history is NOT required for continuity.
-- **Agent guidance is the ONLY thing that must cross machines**: `~/.config/opencode` is a
-  checkout of `yourue1/dotfiles` and changes often (lessons learned, dispatch discipline).
-  - **ONE command reconciles everything**: `powershell -NoProfile -ExecutionPolicy Bypass
-    -File .\sync.ps1` (workdir `~/.config/opencode`) — it pushes this machine's drift, pulls
-    the other machine's, and imports into the live config with backups. The AGENT runs it
-    (never the user): at the START of every session, and IMMEDIATELY after any change under
-    `~/.config/opencode` (`AGENTS.md`, `opencode.json`, agents/, commands/, skills/,
-    plugins/, themes/, `~/.gitconfig`). It is idempotent — when in doubt, just run it.
-  - The user can also double-click the Desktop `sync-opencode.bat` shortcut manually, but
-    nothing depends on that.
-- **handoff/pickup** (Desktop scripts) remains available for chat-session continuity only;
-  skipping it loses nothing but the chat transcript.
-- Never commit secrets or `node_modules` into any repo.
+- Light projects live in `%USERPROFILE%\opencode`, a single private monorepo
+  (`yourue1/opencode`) that must stay OUTSIDE OneDrive. Heavy projects
+  (node_modules, datasets) get split into their own repos instead.
+- End of work on a machine: `handoff` (Desktop `handoff.bat` or
+  `handoff.ps1`) — exports the current/newest session, syncs config, then
+  commits and pushes the workspace automatically.
+- Start of work on the other machine: `pickup` (Desktop `pickup.bat` or
+  `pickup.ps1 -Resume`) — pulls config, pulls/clones the workspace, imports
+  the session into the right directory and reopens the TUI.
+- Session exports land in `sessions/` of this repo; the import remaps the
+  other machine's `C:\Users\<name>\...` prefix onto this machine's profile.
+- Never commit secrets or `node_modules` into the workspace repo.
 
-## Large projects & game development
 
-### Cost & context discipline
-
-- Keep the primary `planner` context slim: offload broad reads/searches to `explore` (`deepseek-v4.1-flash`), scoped coding to parallel `builder`s (`deepseek-v4.1-flash#high`), and reserve `glm-5.3` subagents (`architect`, `debugger`, `reviewer`) for design, hard bugs, escalations (after 2 failed builder attempts), and milestone reviews.
-- The planner is an orchestrator, not an implementer: every code edit goes through a `builder`; the planner only handles Git, project-memory docs, and truly trivial (~10-line, no-logic) tweaks. Call `architect`/`reviewer` only for genuinely complex systems and real milestones — for small/medium features, dispatch a `builder` directly with a concise inline spec.
-- Reference file paths and line ranges in subagent prompts instead of pasting large files or chat history.
-- Keep subagent reports concise (changed files, summary, verification command/result, blockers).
-
-### Dispatch discipline (hardened)
-
-- Investigation, classification, and line maps go to `explore` — never to a `builder`. A
-  builder told to both investigate a big file and edit it burns its whole budget reading and
-  returns a map instead of code. Hand every builder a pre-validated line map plus
-  "START EDITING IMMEDIATELY".
-- One unit of work per builder, split upfront: investigate → engine → tests → scenarios as
-  separate dispatches; parallel builders only on strictly disjoint files. A budget-exhausted
-  builder is re-dispatched as a FRESH agent carrying its own map + the exact remaining item,
-  never "continued" on a spent session.
-- Predict collateral damage in the brief: before dispatching an engine change, grep for tests
-  and scenarios that assert the OLD behavior and list them BY NAME in the brief, assigning
-  each to some agent's ownership — no orphan expectations discovered at the final gate.
-- The planner may finish a builder's leftover only when the spec is fully fixed (pre-written
-  code, mechanical ≤30-line insert); anything with an open design decision goes back to a
-  builder.
-- `reviewer` gate before big commits: cross-cutting engine/refactor batches (roughly >300 diff
-  lines) get a `reviewer` pass on the diff BEFORE the planner commits; small single-file fixes
-  don't.
-
-### Project memory (set up once per large project)
-
-When starting or onboarding onto a large game/software project, create and maintain two lightweight files at the project root so fresh subagents ramp up in one read instead of re-scanning the codebase:
-
-- `<project>/AGENTS.md`: tech stack/engine, exact build/run/test/lint commands, directory map, coding conventions, and binary-asset rules.
-- `<project>/docs/ARCHITECTURE.md`: core game loop / system boundaries, key data schemas & save format, invariants, and current milestone status. Keep it short and update it when contracts change.
-
-### Game engineering guardrails (engine-agnostic)
-
-- **Separate simulation from presentation**: Keep core game state, rules, and math decoupled from rendering/UI/engine glue where practical so logic is fast to test and easy to parallelize across builders.
-- **Data-driven tuning**: Put stats, balance numbers, level definitions, and item tables in data/config files instead of hardcoding them in logic.
-- **Protect hot paths**: In per-frame update/tick/render loops, avoid unnecessary allocations, O(n^2) entity scans, redundant queries, or uncleaned listeners/timers/handles. Use delta time (`dt`) or fixed timesteps so physics/logic stay frame-rate independent.
-- **Heavy repos & binary assets**: Large game projects (assets, engine caches, `node_modules`, builds) belong in their own dedicated repository outside `%USERPROFILE%\opencode` and outside OneDrive. Ignore engine caches/build artifacts in `.gitignore`, and plan Git LFS before adding large binary assets (never commit a file over 50 MB).
-
-### Milestone workflow
-
-For each major feature or game system:
-1. `explore` inspects existing touchpoints.
-2. `architect` defines interfaces, invariants, and a disjoint file-ownership plan.
-3. Parallel `builder`s implement independent modules on disjoint files.
-4. `reviewer` audits the batch for P0/P1 bugs and hot-path perf issues.
-5. `builder` (or `debugger` for subtle issues) fixes findings, then `planner` verifies build/tests and updates project docs.
-
-## Escalation ladder (bug path)
-
-Bugs climb four rungs; each one only escalates after the previous rung demonstrably failed:
-
-1. `builder` — two attempts, each with evidence (verification command + observed output).
-2. `debugger` (GLM 5.3) — root-cause analysis.
-3. `neon` (Gemini 4 Neon High via the `antigravity` MCP) — only when `debugger` reports it cannot isolate the cause. Read-only consultant: returns a diagnosis and a fix plan, never code.
-4. Report to the user with what was tried plus Neon's hypothesis.
-
-Quota rules for rung 3 (it is a scarce resource, not a second builder):
-
-- Check `antigravity.agy_status({ detail: "live" })` before delegating.
-- On `quota exhausted` / `RESOURCE_EXHAUSTED`: do not retry, do not switch families, record the reset time, fall back to GLM 5.3, and tell the user once.
-- At most two Antigravity calls per bug.
-
-## Optional tools (reach for them when the job calls for it — never mandatory)
-
-| Tool | Use it when |
-|---|---|
-| `chrome-devtools` | you must *see* the UI: screenshot, console errors, network, click-through |
-| `antigravity.delegate` | a hard sub-problem elsewhere would burn many local rounds |
-| `antigravity.delegate_many` | an architecture/design call worth two or three independent opinions |
-| `antigravity.adversarial_review` | before a milestone, to let an independent model attack the diff |
-| `antigravity.deep_search` | "when/why did this line change" — git archaeology across history |
-| `antigravity.analyze_files` | large logs, dumps, generated code that would flood the context |
-| `antigravity.web_lookup` | library docs, API references, an error message you cannot place |
-| `antigravity.follow_up` | continue a previous Antigravity session instead of re-briefing |
-
-No agent is required to call any of these; skipping them is fine. Every Antigravity call spends quota, so use one where it replaces many local iterations, not for routine edits. Delegation is read-only by default — pass `write` only with explicit intent. If a bridge tool fails before `agy` runs, report the raw error instead of retrying blindly.
-
-## Language
-
-Always reply to the user in Vietnamese. Subagent reports and internal working notes may be in English, but every user-facing answer from the primary agent is in Vietnamese.
