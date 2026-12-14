@@ -15,6 +15,12 @@
         "command": ["npx", "-y", "chrome-devtools-mcp@1.16.0"],
         "enabled": true,
         "timeout": 120000
+      },
+      "antigravity": {
+        "type": "local",
+        "command": ["npx", "-y", "@pymodel/antigravity-mcp@2.11.0"],
+        "enabled": true,
+        "timeout": 180000
       }
     }
   },
