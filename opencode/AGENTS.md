@@ -96,6 +96,7 @@ continuity. Setup already in place — use it, do not reinvent:
 ### Cost & context discipline
 
 - Keep the primary `planner` context slim: offload broad reads/searches to `explore` (`deepseek-v4.1-flash`), scoped coding to parallel `builder`s (`deepseek-v4.1-flash#high`), and reserve `glm-5.3` subagents (`architect`, `debugger`, `reviewer`) for design, hard bugs, escalations (after 2 failed builder attempts), and milestone reviews.
+- The planner is an orchestrator, not an implementer: every code edit goes through a `builder`; the planner only handles Git, project-memory docs, and truly trivial (~10-line, no-logic) tweaks. Call `architect`/`reviewer` only for genuinely complex systems and real milestones — for small/medium features, dispatch a `builder` directly with a concise inline spec.
 - Reference file paths and line ranges in subagent prompts instead of pasting large files or chat history.
 - Keep subagent reports concise (changed files, summary, verification command/result, blockers).
 
