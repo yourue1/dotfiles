@@ -107,8 +107,14 @@ if (-not $SkipSession) {
     }
     else {
         $importDir = Get-SessionImportDirectory $latest.FullName
+        # EAP must be Continue around native stderr: 2>&1 otherwise turns "Session already
+        # exists" into a terminating error before the graceful $LASTEXITCODE branch below.
+        $oldEap = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
         $out = & opencode session import $latest.FullName --directory $importDir 2>&1
-        if ($LASTEXITCODE -eq 0) {
+        $code = $LASTEXITCODE
+        $ErrorActionPreference = $oldEap
+        if ($code -eq 0) {
             $sessionId = [IO.Path]::GetFileNameWithoutExtension($latest.Name)
             Write-Host "  imported $($latest.Name) -> $importDir"
         }

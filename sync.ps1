@@ -39,7 +39,9 @@ if ($headBefore -eq $headAfter) {
 }
 
 Write-Host "== 3/3 import into live config ==" -ForegroundColor Cyan
-& (Join-Path $repo 'bootstrap.ps1')
+# Config-reconcile semantics: sessions stay optional (pickup/handoff own them), and a
+# missing/running opencode session import must never fail a config sync.
+& (Join-Path $repo 'bootstrap.ps1') -SkipSession
 
 Write-Host ''
 Write-Host 'OpenCode config is now in sync across machines.' -ForegroundColor Green
