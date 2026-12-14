@@ -100,6 +100,26 @@ continuity. Setup already in place — use it, do not reinvent:
 - Reference file paths and line ranges in subagent prompts instead of pasting large files or chat history.
 - Keep subagent reports concise (changed files, summary, verification command/result, blockers).
 
+### Dispatch discipline (hardened)
+
+- Investigation, classification, and line maps go to `explore` — never to a `builder`. A
+  builder told to both investigate a big file and edit it burns its whole budget reading and
+  returns a map instead of code. Hand every builder a pre-validated line map plus
+  "START EDITING IMMEDIATELY".
+- One unit of work per builder, split upfront: investigate → engine → tests → scenarios as
+  separate dispatches; parallel builders only on strictly disjoint files. A budget-exhausted
+  builder is re-dispatched as a FRESH agent carrying its own map + the exact remaining item,
+  never "continued" on a spent session.
+- Predict collateral damage in the brief: before dispatching an engine change, grep for tests
+  and scenarios that assert the OLD behavior and list them BY NAME in the brief, assigning
+  each to some agent's ownership — no orphan expectations discovered at the final gate.
+- The planner may finish a builder's leftover only when the spec is fully fixed (pre-written
+  code, mechanical ≤30-line insert); anything with an open design decision goes back to a
+  builder.
+- `reviewer` gate before big commits: cross-cutting engine/refactor batches (roughly >300 diff
+  lines) get a `reviewer` pass on the diff BEFORE the planner commits; small single-file fixes
+  don't.
+
 ### Project memory (set up once per large project)
 
 When starting or onboarding onto a large game/software project, create and maintain two lightweight files at the project root so fresh subagents ramp up in one read instead of re-scanning the codebase:
