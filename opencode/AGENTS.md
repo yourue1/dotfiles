@@ -73,23 +73,28 @@ A valid local repository with no remote (no secrets, no file over 50 MB) — whe
 - To pick up the other machine's changes: `git pull`, then `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1` (it backs up changed files and imports the newest session).
 - Never commit `service.json`, auth/tokens, or `*.bak-*`; the scripts already exclude them.
 
-## Two-machine workflow (workspace + handoff/pickup)
+## Two-machine workflow (simplified 2026-12-14)
 
-The user works across two computers (only one at a time) and wants ChatGPT-like
-continuity. Setup already in place — use it, do not reinvent:
+The user works across two computers (only one at a time). The old handoff/pickup ceremony is
+OPTIONAL and routinely forgotten — do NOT depend on it and never block work on it:
 
-- Light projects live in `%USERPROFILE%\opencode`, a single private monorepo
-  (`yourue1/opencode`) that must stay OUTSIDE OneDrive. Heavy projects
-  (node_modules, datasets) get split into their own repos instead.
-- End of work on a machine: `handoff` (Desktop `handoff.bat` or
-  `handoff.ps1`) — exports the current/newest session, syncs config, then
-  commits and pushes the workspace automatically.
-- Start of work on the other machine: `pickup` (Desktop `pickup.bat` or
-  `pickup.ps1 -Resume`) — pulls config, pulls/clones the workspace, imports
-  the session into the right directory and reopens the TUI.
-- Session exports land in `sessions/` of this repo; the import remaps the
-  other machine's `C:\Users\<name>\...` prefix onto this machine's profile.
-- Never commit secrets or `node_modules` into the workspace repo.
+- **Projects**: every real project is its own Git repository on the user's personal GitHub,
+  auto-committed and pushed by the agent at session end (auto-sync policy above). The other
+  machine just clones / pulls. Working state lives IN THE REPO (`AGENTS.md`,
+  `docs/SESSION_HANDOFF.md`, `docs/RULES_ASSUMPTIONS.md`, `reports/`): a fresh session on any
+  machine reads those and continues. Chat history is NOT required for continuity.
+- **Agent guidance is the ONLY thing that must cross machines**: `~/.config/opencode` is a
+  checkout of `yourue1/dotfiles` and changes often (lessons learned, dispatch discipline).
+  - The agent — never the user — syncs it: after ANY change under `~/.config/opencode`
+    (`AGENTS.md`, `opencode.json`, agents/, commands/, skills/, plugins/, themes/,
+    `~/.gitconfig`), run `powershell -NoProfile -ExecutionPolicy Bypass -File .\sync-out.ps1`
+    (workdir `~/.config/opencode`) IMMEDIATELY — it commits and pushes; no user action needed.
+  - At the START of any session, the agent runs `git -C ~/.config/opencode pull` and, if the
+    pull brings changes, `powershell -NoProfile -ExecutionPolicy Bypass -File .\bootstrap.ps1`
+    so this machine picks up the other side's lessons BEFORE doing any work.
+- **handoff/pickup** (Desktop scripts) remains available for chat-session continuity only;
+  skipping it loses nothing but the chat transcript.
+- Never commit secrets or `node_modules` into any repo.
 
 ## Large projects & game development
 
