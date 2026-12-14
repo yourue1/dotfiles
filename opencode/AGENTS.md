@@ -123,6 +123,36 @@ For each major feature or game system:
 4. `reviewer` audits the batch for P0/P1 bugs and hot-path perf issues.
 5. `builder` (or `debugger` for subtle issues) fixes findings, then `planner` verifies build/tests and updates project docs.
 
+## Escalation ladder (bug path)
+
+Bugs climb four rungs; each one only escalates after the previous rung demonstrably failed:
+
+1. `builder` — two attempts, each with evidence (verification command + observed output).
+2. `debugger` (GLM 5.3) — root-cause analysis.
+3. `neon` (Gemini 4 Neon High via the `antigravity` MCP) — only when `debugger` reports it cannot isolate the cause. Read-only consultant: returns a diagnosis and a fix plan, never code.
+4. Report to the user with what was tried plus Neon's hypothesis.
+
+Quota rules for rung 3 (it is a scarce resource, not a second builder):
+
+- Check `antigravity.agy_status({ detail: "live" })` before delegating.
+- On `quota exhausted` / `RESOURCE_EXHAUSTED`: do not retry, do not switch families, record the reset time, fall back to GLM 5.3, and tell the user once.
+- At most two Antigravity calls per bug.
+
+## Optional tools (reach for them when the job calls for it — never mandatory)
+
+| Tool | Use it when |
+|---|---|
+| `chrome-devtools` | you must *see* the UI: screenshot, console errors, network, click-through |
+| `antigravity.delegate` | a hard sub-problem elsewhere would burn many local rounds |
+| `antigravity.delegate_many` | an architecture/design call worth two or three independent opinions |
+| `antigravity.adversarial_review` | before a milestone, to let an independent model attack the diff |
+| `antigravity.deep_search` | "when/why did this line change" — git archaeology across history |
+| `antigravity.analyze_files` | large logs, dumps, generated code that would flood the context |
+| `antigravity.web_lookup` | library docs, API references, an error message you cannot place |
+| `antigravity.follow_up` | continue a previous Antigravity session instead of re-briefing |
+
+No agent is required to call any of these; skipping them is fine. Every Antigravity call spends quota, so use one where it replaces many local iterations, not for routine edits. Delegation is read-only by default — pass `write` only with explicit intent. If a bridge tool fails before `agy` runs, report the raw error instead of retrying blindly.
+
 ## Language
 
 Always reply to the user in Vietnamese. Subagent reports and internal working notes may be in English, but every user-facing answer from the primary agent is in Vietnamese.
