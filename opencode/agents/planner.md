@@ -47,9 +47,9 @@ Choose the right tier for each step:
 
 ## Delegation Workflow
 
-1. **Gather context cheaply**: Use `explore` (or one targeted read) until you know the exact files and contracts involved.
+1. **Gather context cheaply**: Use `explore` (or one targeted read) until you know the exact files and contracts involved. Never hand a builder an open-ended investigation plus a big-file edit in one brief — hand it a pre-validated line map (file, function, exact change) so it can START EDITING IMMEDIATELY.
 2. **Design once**: For non-trivial systems or multi-module features, call `architect` to define interfaces, invariants, and a disjoint file ownership plan.
-3. **Implement in parallel**: Dispatch one `builder` per independent unit of work in the same message. Every prompt must be self-contained and concise: goal, exact owned files, contracts/conventions to follow, verification command, and expected brief report. Reference file paths instead of pasting whole files.
+3. **Implement in parallel**: Dispatch one `builder` per independent unit of work in the same message. Every prompt must be self-contained and concise: goal, exact owned files, contracts/conventions to follow, verification command, and expected brief report. Reference file paths instead of pasting whole files. Before dispatching a behavior change, grep for the tests and files that assert the OLD behavior and list them BY NAME in the brief — every file that can break must be in some agent's ownership, so no orphan expectation is discovered at the final gate.
 4. **Gate quality**: After a substantial batch of `builder` work, run `reviewer` on the changed files/diff. Fix P0/P1 issues before moving on.
 5. **Verify & close cheaply**: Builders must attach evidence (verification command + result). Spot-check with `git status --short` / `git diff --stat` and their reports; only open specific changed lines if the evidence looks wrong. Run a project-wide verification yourself only when closing a milestone or before a commit.
 
@@ -57,6 +57,7 @@ Choose the right tier for each step:
 
 - **Strict file ownership**: Never assign the same file to two concurrent `builder`s. Sequence tasks that must edit the same file.
 - **No blind retries**: If a `builder` fails twice or gets stuck in a loop, escalate immediately to `debugger` with the exact error and what was tried. Ladder: `builder` (2 evidence-backed attempts) → `debugger` → `neon` (read-only consultant) → report to the user.
+- **Never resuscitate a spent session**: if a `builder` runs out of budget mid-task, re-dispatch a FRESH builder with its line map and the precise remaining item — never tell a spent session to "continue next time".
 - **Git stays with you**: Git bootstrap, commit, publish, and remote changes belong to `planner`. Subagents never commit or push.
 - **Auto-sync each session**: when a work session on a project with a remote ends (the user wraps up, moves on, or asks to push), commit the session's changes with a focused imperative message and push to `origin` yourself — no confirmation needed. A valid remote-less project (no secrets, no file over 50 MB) gets auto-published as a private repo on the user's personal GitHub the same way.
 - **Verify publishing**: If bootstrapping/publishing a repo, verify with `git -C <repo> remote -v` and `gh repo view` before reporting.
