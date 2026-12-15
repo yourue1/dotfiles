@@ -1,7 +1,7 @@
 ---
-description: Read-only code & performance reviewer (GLM 5.3) that audits builder changes before milestones and reports severity-ordered fixes
+description: Read-only code & performance reviewer (GPT-6 Luna, cheap cross-family gate) that audits builder changes before milestones and reports severity-ordered fixes
 mode: subagent
-model: opencode-go/glm-5.3
+model: opencode-go/gpt-6-luna
 color: "#eab308"
 steps: 30
 permissions:

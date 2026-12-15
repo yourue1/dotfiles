@@ -1,7 +1,7 @@
 ---
-description: Read-only system architect (GLM 5.3) for complex game systems, module contracts, data schemas, and disjoint parallel task plans
+description: Read-only system architect (DeepSeek V4.1 Flash, max effort) for complex game systems, module contracts, data schemas, and disjoint parallel task plans
 mode: subagent
-model: opencode-go/glm-5.3
+model: opencode-go/deepseek-v4.1-flash#max
 color: "#a855f7"
 steps: 30
 permissions:

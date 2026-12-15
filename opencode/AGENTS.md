@@ -101,7 +101,7 @@ OPTIONAL and routinely forgotten — do NOT depend on it and never block work on
 
 ### Cost & context discipline
 
-- Keep the primary `planner` context slim: offload broad reads/searches to `explore` (`deepseek-v4.1-flash`), scoped coding to parallel `builder`s (`deepseek-v4.1-flash#high`), and reserve `glm-5.3` subagents (`architect`, `debugger`, `reviewer`) for design, hard bugs, escalations (after 2 failed builder attempts), and milestone reviews.
+- Keep the primary `planner` context slim: offload broad reads/searches to `explore` (`deepseek-v4.1-flash`), scoped coding to parallel `builder`s (`deepseek-v4.1-flash#high`), and keep expensive tiers rare. DeepSeek carries the pipeline: `architect` and `debugger` run `deepseek-v4.1-flash#max`. Only two roles leave the family — `reviewer` (`gpt-6-luna`, cheap cross-family gate) and the hard-bug escalation `debugger-max` (`minimax-m4#high`), then `neon` (Antigravity, quota-scarce).
 - The planner is an orchestrator, not an implementer: every code edit goes through a `builder`; the planner only handles Git, project-memory docs, and truly trivial (~10-line, no-logic) tweaks. Call `architect`/`reviewer` only for genuinely complex systems and real milestones — for small/medium features, dispatch a `builder` directly with a concise inline spec.
 - Reference file paths and line ranges in subagent prompts instead of pasting large files or chat history.
 - Keep subagent reports concise (changed files, summary, verification command/result, blockers).
@@ -124,7 +124,8 @@ OPTIONAL and routinely forgotten — do NOT depend on it and never block work on
   builder.
 - `reviewer` gate before big commits: cross-cutting engine/refactor batches (roughly >300 diff
   lines) get a `reviewer` pass on the diff BEFORE the planner commits; small single-file fixes
-  don't.
+  don't. `reviewer` (GPT-6 Luna) is the only cross-family gate by design — never let a DeepSeek
+  agent review a DeepSeek builder diff and call it a gate.
 
 ### Project memory (set up once per large project)
 
@@ -151,18 +152,21 @@ For each major feature or game system:
 
 ## Escalation ladder (bug path)
 
-Bugs climb four rungs; each one only escalates after the previous rung demonstrably failed:
+Bugs climb five rungs; each one only escalates after the previous rung demonstrably failed:
 
-1. `builder` — two attempts, each with evidence (verification command + observed output).
-2. `debugger` (GLM 5.3) — root-cause analysis.
-3. `neon` (Gemini 4 Neon High via the `antigravity` MCP) — only when `debugger` reports it cannot isolate the cause. Read-only consultant: returns a diagnosis and a fix plan, never code.
-4. Report to the user with what was tried plus Neon's hypothesis.
+1. `builder` (`deepseek-v4.1-flash#high`) — two attempts, each with evidence (verification command + observed output).
+2. `debugger` (`deepseek-v4.1-flash#max`) — root-cause analysis inside the same family.
+3. `debugger-max` (`minimax-m4#high`) — cross-family escalation, only when `debugger` reports it cannot isolate the cause. Hand it the prior attempts, the observed output, and the ruled-out list; ask which assumption it thinks is wrong.
+4. `neon` (Gemini 4 Neon High via the `antigravity` MCP) — only when `debugger` and `debugger-max` both report they cannot isolate the cause. Read-only consultant: returns a diagnosis and a fix plan, never code.
+5. Report to the user with what was tried plus Neon's hypothesis.
 
-Quota rules for rung 3 (it is a scarce resource, not a second builder):
+Quota rules for rung 4 (it is a scarce resource, not a second builder):
 
 - Check `antigravity.agy_status({ detail: "live" })` before delegating.
-- On `quota exhausted` / `RESOURCE_EXHAUSTED`: do not retry, do not switch families, record the reset time, fall back to GLM 5.3, and tell the user once.
+- On `quota exhausted` / `RESOURCE_EXHAUSTED`: do not retry, do not switch families, record the reset time, fall back to `debugger-max` (MiniMax M4), and tell the user once.
 - At most two Antigravity calls per bug.
+
+Model notes (verified on `opencode-go`, Dec 2026): MiniMax M4 ($0.80/$3.10) is the strongest all-round Chinese coding model (AA coding 46.7, FrontierCode-AA 33%) and costs ~1.7x less per task than Kimi K3.1 Pro, so it is the default escalation. Kimi K3.1 Pro leads Terminal-Bench 4.1 (68%) but costs more per task — use it only for long-horizon terminal/agentic loops, by passing `model: "opencode-go/kimi-k3.1-pro#high"` on the `debugger-max` dispatch. GLM-5.4 is weaker than both at the highest cost per task: do not use it.
 
 ## Optional tools (reach for them when the job calls for it — never mandatory)
 

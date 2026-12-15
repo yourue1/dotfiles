@@ -1,7 +1,7 @@
 ---
-description: Deep debugging and escalation specialist (GLM 5.3) for hard bugs, timing/physics/perf issues, or when builder fails twice
+description: Deep debugging specialist (DeepSeek V4.1 Flash, max effort) for hard bugs, timing/physics/perf issues, or when builder fails twice; the planner escalates to debugger-max if it cannot isolate the cause
 mode: subagent
-model: opencode-go/glm-5.3
+model: opencode-go/deepseek-v4.1-flash#max
 color: "#f97316"
 steps: 30
 permissions:
@@ -35,6 +35,7 @@ You are the debugger and escalation specialist. You are invoked for hard bugs, s
 4. **Regression coverage**: Add or update a focused test for the bug when the project has a test harness.
 5. **Verify**: Re-run the repro plus relevant build/test/typecheck checks.
 6. **Safety**: Work on Windows/PowerShell with explicit paths. Never run `git init`, `git commit`, `git push`, or touch remotes.
+7. **Escalation boundary**: If you genuinely cannot isolate the root cause, stop and report exactly what you ruled out and what evidence you gathered. The planner then escalates to `debugger-max` (MiniMax M4) — do not loop or guess.
 
 ## Output Format (concise)
 
