@@ -126,6 +126,16 @@ OPTIONAL and routinely forgotten — do NOT depend on it and never block work on
   lines) get a `reviewer` pass on the diff BEFORE the planner commits; small single-file fixes
   don't. `reviewer` (GPT-6 Luna) is the only cross-family gate by design — never let a DeepSeek
   agent review a DeepSeek builder diff and call it a gate.
+- Every builder brief follows the seven-field contract in `agents/planner.md` (goal, owned files,
+  line map, spec, conventions, verify, report). No line map, no dispatch.
+- Parallelism cap: 3 builders per message on disjoint files with one ownership manifest; larger
+  work runs in verified batches (shared contracts → modules → integration). Multi-file batches put
+  the manifest and maps in `.opencode/tasks/<slug>.md` and hand builders the path.
+- Builders may return `NEEDS_MAP` / `SPEC_INCOMPLETE` / `OUT_OF_SCOPE` and must never guess. The
+  planner answers with a fresh map, a written spec, or a re-scoped allow-list — never "just figure
+  it out".
+- Subagent reports are capped at ~12 lines with fixed fields: the planner's context is the real
+  bottleneck, so a subagent that narrates its process is spending the router's budget.
 
 ### Project memory (set up once per large project)
 
