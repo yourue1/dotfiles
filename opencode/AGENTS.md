@@ -101,7 +101,7 @@ OPTIONAL and routinely forgotten — do NOT depend on it and never block work on
 
 ### Cost & context discipline
 
-- Keep the primary `planner` context slim: offload broad reads/searches to `explore` (`deepseek-v4.1-flash`), scoped coding to parallel `builder`s (`deepseek-v4.1-flash#high`), and keep expensive tiers rare. DeepSeek carries the pipeline: `architect` and `debugger` run `deepseek-v4.1-flash#max`. Only two roles leave the family — `reviewer` (cheap cross-family gate) and the hard-bug escalation `debugger-max` — both on `gpt-6-luna` ($0.10/$0.50, same cheap tier). No heavy models: minimax-m4, kimi-k3.1-pro, gemini-4-argon, qwen4-max and glm-5.4 were removed for quota reasons.
+- Keep the primary `planner` context slim: offload broad reads/searches to `explore` (`deepseek-v4.1-flash`), scoped coding to parallel `builder`s (`deepseek-v4.1-flash#high`), and keep expensive tiers rare. DeepSeek carries the pipeline: `architect` and `debugger` run `deepseek-v4.1-flash#max`. Exactly **two models** are used across the whole pipeline: DeepSeek V4.1 Flash ($0.15/$0.60 — `explore`, `architect`, `builder`, `debugger`) and GPT-6 Luna ($0.10/$0.50 — `reviewer`, `debugger-max`). Nothing else: minimax-m4, kimi-k3.1-pro, gemini-4-argon, qwen4-max, glm-5.4 and claude-haiku were removed for quota reasons and simplicity.
 - The planner is an orchestrator, not an implementer: every code edit goes through a `builder`; the planner only handles Git, project-memory docs, and truly trivial (~10-line, no-logic) tweaks. Call `architect`/`reviewer` only for genuinely complex systems and real milestones — for small/medium features, dispatch a `builder` directly with a concise inline spec.
 - Reference file paths and line ranges in subagent prompts instead of pasting large files or chat history.
 - Keep subagent reports concise (changed files, summary, verification command/result, blockers).
@@ -186,7 +186,7 @@ Bugs climb three rungs; each one only escalates after the previous rung demonstr
 2. `debugger` (`deepseek-v4.1-flash#max`) — root-cause analysis inside the same family.
 3. `debugger-max` (`gpt-6-luna#max`) — cross-family escalation, only when `debugger` reports it cannot isolate the cause. Hand it the prior attempts, the observed output, and the ruled-out list; ask which assumption it thinks is wrong. If it also reports `CANNOT_ISOLATE`, stop and report to the user with the evidence — there is no heavier rung.
 
-Quota discipline (opencode-go, verified Dec 2026): every rung runs on the cheap tier — DeepSeek V4.1 Flash ($0.15/$0.60) and GPT-6 Luna ($0.10/$0.50). Do NOT use minimax-m4 ($0.80/$3.10), kimi-k3.1-pro ($2/$10), gemini-4-argon ($4/$20), qwen4-max, step-5 or glm-5.4: they cost 5–25x more per token and burn the quota. If a model override is ever needed, `opencode-go/claude-haiku-5-5#max` ($0.10/$0.50) is the same cheap tier and a third family.
+Quota discipline (opencode-go, verified Dec 2026): the pipeline uses ONLY two models — DeepSeek V4.1 Flash ($0.15/$0.60) and GPT-6 Luna ($0.10/$0.50). Do NOT use or override to any other model: minimax-m4 ($0.80/$3.10), kimi-k3.1-pro ($2/$10), gemini-4-argon ($4/$20), qwen4-max, step-5, glm-5.4 and claude-haiku burn quota 5–25x faster.
 
 ## Optional tools (reach for them when the job calls for it — never mandatory)
 
