@@ -15,15 +15,6 @@
         "command": ["npx", "-y", "chrome-devtools-mcp@1.16.0"],
         "enabled": true,
         "timeout": 120000
-      },
-      "antigravity": {
-        "type": "local",
-        "command": ["npx", "-y", "@pymodel/antigravity-mcp@2.11.0"],
-        "environment": {
-          "PATH": "C:\\Users\\le van sang\\AppData\\Local\\agy\\bin;C:\\Program Files\\nodejs;C:\\Windows\\System32;C:\\Windows"
-        },
-        "enabled": true,
-        "timeout": 180000
       }
     }
   },

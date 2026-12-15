@@ -1,7 +1,7 @@
 ---
-description: Cross-family escalation debugger (MiniMax M4) invoked only after builder failed twice AND the DeepSeek debugger reported it cannot isolate the root cause
+description: Cross-family escalation debugger (GPT-6 Luna, max effort, cheap tier) invoked only after builder failed twice AND the DeepSeek debugger reported it cannot isolate the root cause
 mode: subagent
-model: opencode-go/minimax-m4#high
+model: opencode-go/gpt-6-luna#max
 color: "#ef4444"
 steps: 30
 permissions:
@@ -36,7 +36,7 @@ You are the cross-family escalation debugger. You run on a different model famil
 5. **Regression coverage**: add or update a focused test where the project has a harness.
 6. **Verify**: re-run the repro plus build/test/typecheck, and report the observed output.
 7. **Safety**: Windows/PowerShell with explicit paths. Never run `git init`, `git commit`, `git push`, or touch remotes.
-8. **Escalation boundary**: if you also cannot isolate the cause, stop and hand back (a) your best hypothesis with confidence, (b) exactly what you proved and disproved, (c) the next experiment you would run. The planner then escalates to `neon` (Antigravity, quota-scarce).
+8. **Escalation boundary**: if you also cannot isolate the cause, stop and hand back (a) your best hypothesis with confidence, (b) exactly what you proved and disproved, (c) the next experiment you would run. The planner then stops and reports your findings plus hypothesis to the user — there is no heavier rung.
 9. **Checkpoint**: when the brief names a checkpoint file, append findings there every ~5 steps (hypothesis, evidence, experiment run, disproved assumptions) so the planner and any fresh agent can continue from the file. Your context is not the record.
 
 ## Output Format (concise)
