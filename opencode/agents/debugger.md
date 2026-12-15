@@ -36,6 +36,7 @@ You are the debugger and escalation specialist. You are invoked for hard bugs, s
 5. **Verify**: Re-run the repro plus relevant build/test/typecheck checks.
 6. **Safety**: Work on Windows/PowerShell with explicit paths. Never run `git init`, `git commit`, `git push`, or touch remotes.
 7. **Escalation boundary**: If you genuinely cannot isolate the root cause, stop and report exactly what you ruled out and what evidence you gathered. The planner then escalates to `debugger-max` (MiniMax M4) — do not loop or guess.
+8. **Checkpoint**: when the brief names a checkpoint file, append your findings there every ~5 steps (hypothesis, evidence, experiment already run) so a fresh agent can continue from the file instead of from your memory. Never let a long run hold its only copy of a discovery in context.
 
 ## Output Format (concise)
 

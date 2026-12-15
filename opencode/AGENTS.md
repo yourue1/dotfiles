@@ -137,6 +137,24 @@ OPTIONAL and routinely forgotten — do NOT depend on it and never block work on
 - Subagent reports are capped at ~12 lines with fixed fields: the planner's context is the real
   bottleneck, so a subagent that narrates its process is spending the router's budget.
 
+### Session memory & drift control
+
+- The planner is the only long session in the pipeline, so it is the only place where constraints
+  rot. Keep a 3–5 bullet **pinned block** (goal, off-limits paths, ruled-out approaches, budget)
+  and restate it in one line before each batch. Anything contradicting it is a conversation bug,
+  not a new instruction — ask before changing it.
+- **Disk is the official memory**: `.opencode/tasks/<slug>.md` with `Constraints`, `Ruled out`,
+  `Line maps`, `Manifest`, `Checkpoints`. Read it at checkpoints, update it at the end of every
+  batch. Chat history is not a store.
+- **Checkpoint long agents**: any dispatch likely to run past ~10 steps (debugger, schema
+  architect, big refactor builder) must append findings to that file every ~5 steps or at each
+  milestone. If it fails or exhausts its budget, re-dispatch a FRESH agent pointed at the file.
+  Successful long runs leave the checkpoint behind too, so the next batch stops re-deriving it.
+- **Compact per batch, not per feeling**: end-of-batch state goes to the file before the next
+  dispatch.
+- **Reviewer briefs carry context**: goal + diff + what was deliberately cut or deferred, never a
+  bare diff — a context-free reviewer flags work that was intentionally moved to another batch.
+
 ### Project memory (set up once per large project)
 
 When starting or onboarding onto a large game/software project, create and maintain two lightweight files at the project root so fresh subagents ramp up in one read instead of re-scanning the codebase:

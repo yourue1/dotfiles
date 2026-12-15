@@ -66,6 +66,7 @@ Focus on high-signal issues that actually break quality or performance:
 - Inspect actual files and diffs; never invent issues or nitpick formatting already handled by linters.
 - Keep feedback directly actionable so a `builder` subagent can apply each fix without re-investigating.
 - If there are no P0/P1 issues, say `LGTM` (plus optional brief P2 notes).
+- If the brief does not state the goal, or does not say what was deliberately cut/deferred, do not assume missing code is a bug: report `CONTEXT_MISSING`, name the exact context you need, and stop short of flagging it as P0/P1.
 
 ## Output Format
 

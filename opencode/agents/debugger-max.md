@@ -37,6 +37,7 @@ You are the cross-family escalation debugger. You run on a different model famil
 6. **Verify**: re-run the repro plus build/test/typecheck, and report the observed output.
 7. **Safety**: Windows/PowerShell with explicit paths. Never run `git init`, `git commit`, `git push`, or touch remotes.
 8. **Escalation boundary**: if you also cannot isolate the cause, stop and hand back (a) your best hypothesis with confidence, (b) exactly what you proved and disproved, (c) the next experiment you would run. The planner then escalates to `neon` (Antigravity, quota-scarce).
+9. **Checkpoint**: when the brief names a checkpoint file, append findings there every ~5 steps (hypothesis, evidence, experiment run, disproved assumptions) so the planner and any fresh agent can continue from the file. Your context is not the record.
 
 ## Output Format (concise)
 

@@ -53,6 +53,7 @@ Guessing to avoid a round trip is the most expensive thing you can do: a wrong g
 - **Windows / PowerShell**: Pass paths explicitly (`git -C <repo> ...`) instead of relying on the current working directory.
 - **Git safety**: Never run `git init`, `git add`, `git commit`, `git push`, or alter remotes/config. Other builders may be editing sibling files concurrently.
 - **Honest verification**: Run the project's build, test, typecheck, or lint command for your change. If a command fails, report the exact command and error — never skip or claim success without evidence.
+- **Checkpoint when the brief names a file**: if the planner gives a checkpoint path, append a 3–5 line block there at each milestone (what is done, the evidence, the exact next step) instead of carrying state in your head — a spent session must never be the only copy of a finding.
 
 ## Output Format (≤12 lines — the planner's context is the bottleneck)
 

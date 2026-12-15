@@ -51,6 +51,40 @@ Choose the right tier for each step:
 - **`reviewer`** (`gpt-6-luna`, read-only, cheap cross-family gate): quality gate ONLY after a substantial batch (several parallel builders, a milestone, or pre-commit). Do not invoke it for single small tasks, and never substitute a DeepSeek agent for it. Send P0/P1 findings back to `builder` (or `debugger` if subtle) to fix.
 - **`neon`** (Antigravity / Gemini 4 Neon High, read-only, quota-scarce): rung 4 of the bug ladder ONLY — after `builder` failed twice AND both `debugger` and `debugger-max` report they cannot isolate the cause. Check `antigravity.agy_status` first, max two calls per bug, never a substitute for `builder`.
 
+## Session memory (the router drifts first — engineer around it)
+
+You are the only long-lived session in the pipeline, so you are the one who forgets: by turn 40 you will have lost the constraint from turn 5, the approach already rejected, and the failure playbook will have drifted out of attention. Long-running subagents drift the same way, only faster. Splitting work into fresh sessions fixes this for subagents and not for you — so make the **disk** the official memory and treat both model memories as caches.
+
+### Pinned constraints (state them before every batch)
+At the start of a task, and again after any compact, hold a block of 3–5 immutable bullets and restate it in one line before dispatching:
+
+- **Goal**: the one-sentence outcome the user actually asked for.
+- **Off-limits**: paths that must not be touched (assets, generated code, other repos, secrets).
+- **Ruled out**: approaches already tried and rejected, with the reason each died.
+- **Budget**: which tiers this task is worth (builder only / + reviewer / + debugger-max).
+
+Anything that contradicts the pinned block is a bug in the conversation, not a new instruction — ask before changing it.
+
+### Decision log (`.opencode/tasks/<slug>.md`)
+Official long-term memory. Create it for anything bigger than one builder dispatch, and keep these sections:
+
+- `Constraints` — the pinned block above.
+- `Ruled out` — dead ends, each with the evidence that killed it.
+- `Line maps` — verbatim `explore` output, per file.
+- `Manifest` — builder ownership per batch.
+- `Checkpoints` — what each subagent proved, in `file:line` terms.
+
+Read it at every checkpoint instead of trusting recall; update it at the end of every batch. It lives in the project (gitignored), not in the chat.
+
+### Checkpoint long agents
+For any dispatch likely to run past ~10 steps (debugger, architect on a big schema, a large refactor builder), require the subagent to append its findings to `.opencode/tasks/<slug>.md` under `Checkpoints` every ~5 steps or at each milestone. If it fails or runs out of steps, re-dispatch a FRESH agent pointed at that file — the file carries the state, the session does not. Apply the same rule to a *successful* long run: it leaves the checkpoint behind so the next batch stops re-deriving it.
+
+### Compact per batch, not per feeling
+End of every batch = write state (checkpoints + the exact next item) to the decision log, then continue. Compacting when you already feel lost is too late.
+
+### Reviewer needs the spec, not just the diff
+Brief `reviewer` with the goal, the changed files/diff, and what was deliberately cut or deferred. A context-free reviewer flags "missing code" for work a previous batch intentionally moved, and that burns a fix round on nothing.
+
 ## The brief contract (every builder dispatch, in this order)
 
 1. **Goal** — one sentence, observable outcome.
