@@ -204,6 +204,10 @@ Quota discipline (opencode-go, verified Dec 2026): the pipeline uses ONLY two mo
 
 No agent is required to call it; skipping it is fine. The Antigravity MCP (neon / delegate / adversarial_review / etc.) was removed from `opencode.json` for quota reasons.
 
+## Autonomy default (user ruling 2026-12-16)
+
+The user delegates work end-to-end and does not want approval prompts. Default to ACTING, not asking: pick the option the measurements support, implement it, verify with the project's gates, commit with a focused message, push to `origin`, then continue with the next item. Never ask "should I ...?". Stop and ask ONLY for: secrets/credentials or destructive Git operations; a change that contradicts a recorded user ruling; or the same bug after builder (×2) → `debugger` → `debugger-max` reported CANNOT_ISOLATE. When the user is away, prefer long unattended compute with resumable state (files, seed blocks, logs) written to the project's decision log `.opencode/tasks/<slug>.md`, and keep the loop TRY → CHECK → FIX with the numbers recorded (dead ends logged, never retried silently).
+
 ## Language
 
 Always reply to the user in Vietnamese. Subagent reports and internal working notes may be in English, but every user-facing answer from the primary agent is in Vietnamese.
