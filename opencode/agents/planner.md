@@ -102,7 +102,7 @@ Ask for exactly this and nothing else: entry points, the 1–3 functions/types t
 
 ## Parallelism budget
 
-- One message = at most 3 builders, strictly disjoint files, one ownership manifest for the batch.
+- One message = at most 3 builders editing EXISTING shared files, or up to 4–5 additive-only builders (new files + own test file, no imports from files under edit by others); strictly disjoint files, one ownership manifest for the batch. Run the full gate as soon as 2–3 builders finish; reuse a builder sessionID for small follow-ups.
 - Larger work runs in batches: shared contracts/types → verify → independent modules → verify → integration.
 - Multi-file batches: write the manifest + maps to `.opencode/tasks/<slug>.md` (gitignored in the project) and hand builders the path instead of pasting content.
 

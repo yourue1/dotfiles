@@ -128,9 +128,17 @@ OPTIONAL and routinely forgotten — do NOT depend on it and never block work on
   agent review a DeepSeek builder diff and call it a gate.
 - Every builder brief follows the seven-field contract in `agents/planner.md` (goal, owned files,
   line map, spec, conventions, verify, report). No line map, no dispatch.
-- Parallelism cap: 3 builders per message on disjoint files with one ownership manifest; larger
-  work runs in verified batches (shared contracts → modules → integration). Multi-file batches put
-  the manifest and maps in `.opencode/tasks/<slug>.md` and hand builders the path.
+- Parallelism cap is dynamic by RISK CLASS (2026-12-16): at most 3 concurrent builders when they
+  edit EXISTING shared files in one area (guard/metaAi/engine module); 4–5 concurrent builders when
+  each builder only CREATES new files + its own test file (e.g. `src/ai/learn/*`, `scripts/rl/*`) and
+  imports nothing from files another agent is editing — such additive-only builders do not consume
+  the shared-file slots. Split by cut lines, never by file count: 5 builders on 5 disjoint new
+  modules is safe; 2 builders touching the same `metaAi.ts` is not. Larger work still runs in
+  verified batches (shared contracts → modules → integration); the planner runs the FULL gate
+  (`npm run typecheck` + `npm test`) as soon as 2–3 builders finish, not only at the end. Multi-file
+  batches put the manifest and maps in `.opencode/tasks/<slug>.md` and hand builders the path.
+  Reuse a builder's sessionID for small follow-ups from its own report / reviewer P1; start a fresh
+  session only when its context is spent or the brief is new.
 - Builders may return `NEEDS_MAP` / `SPEC_INCOMPLETE` / `OUT_OF_SCOPE` and must never guess. The
   planner answers with a fresh map, a written spec, or a re-scoped allow-list — never "just figure
   it out".
