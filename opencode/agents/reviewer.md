@@ -1,7 +1,7 @@
 ---
-description: Read-only code & performance reviewer (GPT-6 Luna, cheap cross-family gate) that audits builder changes before milestones and reports severity-ordered fixes
+description: Read-only code & performance reviewer (DeepSeek V4.1 Flash, fresh-session gate) that audits builder changes before milestones and reports severity-ordered fixes
 mode: subagent
-model: opencode-go/gpt-6-luna
+model: opencode-go/deepseek-v4.1-flash#max
 color: "#eab308"
 steps: 30
 permissions:

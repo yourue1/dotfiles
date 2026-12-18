@@ -99,102 +99,57 @@ OPTIONAL and routinely forgotten — do NOT depend on it and never block work on
 
 ## Large projects & game development
 
-### Cost & context discipline
+### Single-model pipeline (user ruling 2026-12-18)
 
-- Keep the primary `planner` context slim: offload broad reads/searches to `explore` (`deepseek-v4.1-flash`), scoped coding to parallel `builder`s (`deepseek-v4.1-flash#high`), and keep expensive tiers rare. DeepSeek carries the pipeline: `architect` and `debugger` run `deepseek-v4.1-flash#max`. Exactly **two models** are used across the whole pipeline: DeepSeek V4.1 Flash ($0.15/$0.60 — `explore`, `architect`, `builder`, `debugger`) and GPT-6 Luna ($0.10/$0.50 — `reviewer`, `debugger-max`). Nothing else: minimax-m4, kimi-k3.1-pro, gemini-4-argon, qwen4-max, glm-5.4 and claude-haiku were removed for quota reasons and simplicity.
-- The planner is an orchestrator, not an implementer: every code edit goes through a `builder`; the planner only handles Git, project-memory docs, and truly trivial (~10-line, no-logic) tweaks. Call `architect`/`reviewer` only for genuinely complex systems and real milestones — for small/medium features, dispatch a `builder` directly with a concise inline spec.
-- Reference file paths and line ranges in subagent prompts instead of pasting large files or chat history.
-- Keep subagent reports concise (changed files, summary, verification command/result, blockers).
+- **One primary model for every native role**: `opencode-go/deepseek-v4.1-flash` (DeepSeek V4.1 Flash 1214). Effort is only a variant: `#high` for planner / builder / exploration, `#max` for architect / debugger / reviewer. Never route to other native models (no GPT-6, MiniMax, Claude, etc.), never switch accounts, never substitute a model.
+- **The ONLY escalation is Gemini 4 Neon High** (the `neon` relay / a project's `ask-neon.ps1` gate): one sanitized, falsifiable question for strategy or research that local evidence cannot settle. Respect project gates and cooldowns; never send employer data, private source, logs, credentials or files. If Neon is unavailable, mark the consultation pending and continue permitted local work.
+- Provider failure is not a failed coding attempt: on an explicit quota/auth error stop calls to that provider; on transient network errors retry once at most after checking the diff and checkpointing partial work. Never replay a write blindly.
 
-### Dispatch discipline (hardened)
+### Session economy (user ruling 2026-12-18)
 
-- Investigation, classification, and line maps go to `explore` — never to a `builder`. A
-  builder told to both investigate a big file and edit it burns its whole budget reading and
-  returns a map instead of code. Hand every builder a pre-validated line map plus
-  "START EDITING IMMEDIATELY".
-- One unit of work per builder, split upfront: investigate → engine → tests → scenarios as
-  separate dispatches; parallel builders only on strictly disjoint files. A budget-exhausted
-  builder is re-dispatched as a FRESH agent carrying its own map + the exact remaining item,
-  never "continued" on a spent session.
-- Predict collateral damage in the brief: before dispatching an engine change, grep for tests
-  and scenarios that assert the OLD behavior and list them BY NAME in the brief, assigning
-  each to some agent's ownership — no orphan expectations discovered at the final gate.
-- The planner may finish a builder's leftover only when the spec is fully fixed (pre-written
-  code, mechanical ≤30-line insert); anything with an open design decision goes back to a
-  builder.
-- `reviewer` gate before big commits: cross-cutting engine/refactor batches (roughly >300 diff
-  lines) get a `reviewer` pass on the diff BEFORE the planner commits; small single-file fixes
-  don't. `reviewer` (GPT-6 Luna) is the only cross-family gate by design — never let a DeepSeek
-  agent review a DeepSeek builder diff and call it a gate.
-- Every builder brief follows the seven-field contract in `agents/planner.md` (goal, owned files,
-  line map, spec, conventions, verify, report). No line map, no dispatch.
-- Parallelism cap is dynamic by RISK CLASS (2026-12-16): at most 3 concurrent builders when they
-  edit EXISTING shared files in one area (guard/metaAi/engine module); 4–5 concurrent builders when
-  each builder only CREATES new files + its own test file (e.g. `src/ai/learn/*`, `scripts/rl/*`) and
-  imports nothing from files another agent is editing — such additive-only builders do not consume
-  the shared-file slots. Split by cut lines, never by file count: 5 builders on 5 disjoint new
-  modules is safe; 2 builders touching the same `metaAi.ts` is not. Larger work still runs in
-  verified batches (shared contracts → modules → integration); the planner runs the FULL gate
-  (`npm run typecheck` + `npm test`) as soon as 2–3 builders finish, not only at the end. Multi-file
-  batches put the manifest and maps in `.opencode/tasks/<slug>.md` and hand builders the path.
-  Reuse a builder's sessionID for small follow-ups from its own report / reviewer P1; start a fresh
-  session only when its context is spent or the brief is new.
-- Builders may return `NEEDS_MAP` / `SPEC_INCOMPLETE` / `OUT_OF_SCOPE` and must never guess. The
-  planner answers with a fresh map, a written spec, or a re-scoped allow-list — never "just figure
-  it out".
-- Subagent reports are capped at ~12 lines with fixed fields: the planner's context is the real
-  bottleneck, so a subagent that narrates its process is spending the router's budget.
+- **One session per task; do NOT split routine work across many subagent sessions.** The planner does the research, edits, verification and Git itself for everything short of a big multi-module job.
+- Delegate only when it pays:
+  - ONE `builder` for a well-scoped substantial edit (multi-file or real logic) using the brief contract below;
+  - up to 2–3 parallel `builder`s only for large strictly-disjoint files / additive modules;
+  - `architect` only when a shared contract/schema must be designed before coding;
+  - `reviewer` only for large or risky diffs (roughly >300 lines / cross-cutting) — never for routine fixes; review is always a fresh session, never the author;
+  - `debugger` as a fresh session (same model, `#max`) after a builder failed twice or a bug resists a direct fix — fresh context breaks tunnel vision; it is not a stronger model;
+  - `explore` only when a search would be wide enough to bloat the planner's context; otherwise search directly (`rg`/grep + targeted reads).
+- Prefer fewer, bigger dispatches. Reuse a `builder` sessionID for small follow-ups; start a fresh session only when its context is spent or the task changed.
+- **Disk is memory**: for multi-batch work keep `.opencode/tasks/<slug>.md` (`Constraints` / `Ruled out` / `Line maps` / `Checkpoints`); update it at the end of each batch so a fresh session or the other machine resumes from the file, not chat. Trivial single-session edits need no log.
+- Subagent reports cap at ~12 lines with fixed fields (status, changed files, tests, verification command + result, blockers). No process narration, no invented designs.
 
-### Session memory & drift control
+### Brief contract (builder / debugger dispatch, in this order)
 
-- The planner is the only long session in the pipeline, so it is the only place where constraints
-  rot. Keep a 3–5 bullet **pinned block** (goal, off-limits paths, ruled-out approaches, budget)
-  and restate it in one line before each batch. Anything contradicting it is a conversation bug,
-  not a new instruction — ask before changing it.
-- **Disk is the official memory**: `.opencode/tasks/<slug>.md` with `Constraints`, `Ruled out`,
-  `Line maps`, `Manifest`, `Checkpoints`. Read it at checkpoints, update it at the end of every
-  batch. Chat history is not a store.
-- **Checkpoint long agents**: any dispatch likely to run past ~10 steps (debugger, schema
-  architect, big refactor builder) must append findings to that file every ~5 steps or at each
-  milestone. If it fails or exhausts its budget, re-dispatch a FRESH agent pointed at the file.
-  Successful long runs leave the checkpoint behind too, so the next batch stops re-deriving it.
-- **Compact per batch, not per feeling**: end-of-batch state goes to the file before the next
-  dispatch.
-- **Reviewer briefs carry context**: goal + diff + what was deliberately cut or deferred, never a
-  bare diff — a context-free reviewer flags work that was intentionally moved to another batch.
+1. **Goal** — one sentence, observable outcome.
+2. **Owned files** — explicit allow-list + "edit nothing else".
+3. **Line map** — `file:line` anchors (verbatim from a search; never retyped from memory) or the path to the map file.
+4. **Spec** — exact names, shapes, signatures; never "work out the design".
+5. **Conventions** — one existing example to copy (`file:line`).
+6. **Verify** — the command that proves the change (name the failing test when one exists).
+7. **Report** — fixed ≤12-line report.
 
-### Project memory (set up once per large project)
+If a brief cannot fill 1–6, it is not a task yet: inspect the code first (cheaply). Before dispatching a behavioral change, grep the tests/scenarios that assert the OLD behavior and list them in the brief by name. Builders may return `NEEDS_MAP` / `SPEC_INCOMPLETE` / `OUT_OF_SCOPE` and must never guess.
 
-When starting or onboarding onto a large game/software project, create and maintain two lightweight files at the project root so fresh subagents ramp up in one read instead of re-scanning the codebase:
+### Failure playbook
 
-- `<project>/AGENTS.md`: tech stack/engine, exact build/run/test/lint commands, directory map, coding conventions, and binary-asset rules.
-- `<project>/docs/ARCHITECTURE.md`: core game loop / system boundaries, key data schemas & save format, invariants, and current milestone status. Keep it short and update it when contracts change.
+| Signal | Move |
+|---|---|
+| `NEEDS_MAP` / `SPEC_INCOMPLETE` | inspect that file (or `explore`), then a fresh brief/builder with the corrected map |
+| ran out of steps mid-task | fresh builder with the same map + the exact remaining item |
+| `OUT_OF_SCOPE` / edited outside allow-list | revert the extra files, re-scope, re-dispatch |
+| the same error twice | escalate to `debugger` (fresh session, `#max`): prior attempts, observed output, ruled-out list |
+| `debugger` reports CANNOT_ISOLATE | report to the user with the evidence — no heavier native model exists |
+| `reviewer` P0/P1 | `builder` if mechanical, `debugger` if subtle |
+| strategy/research blocked | one `neon` question (sanitized); log pending if unavailable |
 
-### Game engineering guardrails (engine-agnostic)
+### Project memory & engineering guardrails
 
-- **Separate simulation from presentation**: Keep core game state, rules, and math decoupled from rendering/UI/engine glue where practical so logic is fast to test and easy to parallelize across builders.
-- **Data-driven tuning**: Put stats, balance numbers, level definitions, and item tables in data/config files instead of hardcoding them in logic.
-- **Protect hot paths**: In per-frame update/tick/render loops, avoid unnecessary allocations, O(n^2) entity scans, redundant queries, or uncleaned listeners/timers/handles. Use delta time (`dt`) or fixed timesteps so physics/logic stay frame-rate independent.
-- **Heavy repos & binary assets**: Large game projects (assets, engine caches, `node_modules`, builds) belong in their own dedicated repository outside `%USERPROFILE%\opencode` and outside OneDrive. Ignore engine caches/build artifacts in `.gitignore`, and plan Git LFS before adding large binary assets (never commit a file over 50 MB).
-
-### Milestone workflow
-
-For each major feature or game system:
-1. `explore` inspects existing touchpoints.
-2. `architect` defines interfaces, invariants, and a disjoint file-ownership plan.
-3. Parallel `builder`s implement independent modules on disjoint files.
-4. `reviewer` audits the batch for P0/P1 bugs and hot-path perf issues.
-5. `builder` (or `debugger` for subtle issues) fixes findings, then `planner` verifies build/tests and updates project docs.
-
-## Escalation ladder (bug path)
-
-Bugs climb three rungs; each one only escalates after the previous rung demonstrably failed:
-
-1. `builder` (`deepseek-v4.1-flash#high`) — two attempts, each with evidence (verification command + observed output).
-2. `debugger` (`deepseek-v4.1-flash#max`) — root-cause analysis inside the same family.
-3. `debugger-max` (`gpt-6-luna#max`) — cross-family escalation, only when `debugger` reports it cannot isolate the cause. Hand it the prior attempts, the observed output, and the ruled-out list; ask which assumption it thinks is wrong. If it also reports `CANNOT_ISOLATE`, stop and report to the user with the evidence — there is no heavier rung.
-
-Quota discipline (opencode-go, verified Dec 2026): the pipeline uses ONLY two models — DeepSeek V4.1 Flash ($0.15/$0.60) and GPT-6 Luna ($0.10/$0.50). Do NOT use or override to any other model: minimax-m4 ($0.80/$3.10), kimi-k3.1-pro ($2/$10), gemini-4-argon ($4/$20), qwen4-max, step-5, glm-5.4 and claude-haiku burn quota 5–25x faster.
+- `<project>/AGENTS.md`: tech stack/engine, exact build/run/test/lint commands, directory map, conventions, binary-asset rules. `docs/ARCHITECTURE.md`: system boundaries, schemas, invariants, milestone status. Keep both short; update when contracts change.
+- **Separate simulation from presentation**; **data-driven tuning** (stats/balance in data, not logic); **protect hot paths** (no per-frame allocations, O(n^2) scans, leaked listeners/timers; use `dt` or fixed steps).
+- **Heavy repos & binary assets** belong in their own repo outside `%USERPROFILE%\opencode` and OneDrive; ignore engine caches/build artifacts; plan Git LFS before large binaries; never commit a file over 50 MB.
+- **Git stays with the planner**: bootstrap, commit, push, remote changes; subagents never commit or push (auto-push rules above).
+- **Evidence over enthusiasm**: a claim only counts with the verification command + observed output; spot-check `git status --short` / `git diff --stat`. The planner runs the project's full gate itself when closing a milestone or before a commit; never weaken a gate to pass.
 
 ## Optional tools (reach for them when the job calls for it — never mandatory)
 
@@ -202,11 +157,11 @@ Quota discipline (opencode-go, verified Dec 2026): the pipeline uses ONLY two mo
 |---|---|
 | `chrome-devtools` | you must *see* the UI: screenshot, console errors, network, click-through |
 
-No agent is required to call it; skipping it is fine. The Antigravity MCP (neon / delegate / adversarial_review / etc.) was removed from `opencode.json` for quota reasons.
+Optional personal strategy and research: use the neon relay via Antigravity CLI for sanitized questions only. Where a project has a consultant gate, the planner must use that gate directly. Respect skips. Never send work data. No Antigravity MCP is required.
 
 ## Autonomy default (user ruling 2026-12-16)
 
-The user delegates work end-to-end and does not want approval prompts. Default to ACTING, not asking: pick the option the measurements support, implement it, verify with the project's gates, commit with a focused message, push to `origin`, then continue with the next item. Never ask "should I ...?". Stop and ask ONLY for: secrets/credentials or destructive Git operations; a change that contradicts a recorded user ruling; or the same bug after builder (×2) → `debugger` → `debugger-max` reported CANNOT_ISOLATE. When the user is away, prefer long unattended compute with resumable state (files, seed blocks, logs) written to the project's decision log `.opencode/tasks/<slug>.md`, and keep the loop TRY → CHECK → FIX with the numbers recorded (dead ends logged, never retried silently).
+The user delegates work end-to-end and does not want approval prompts. Default to ACTING, not asking: pick the option the measurements support, implement it, verify with the project's gates, commit with a focused message, push to `origin`, then continue with the next item. Never ask "should I ...?". Stop and ask ONLY for: secrets/credentials or destructive Git operations; a change that contradicts a recorded user ruling; or the same bug after builder (×2) → `debugger` reported CANNOT_ISOLATE. When the user is away, prefer long unattended compute with resumable state (files, seed blocks, logs) written to the project's decision log `.opencode/tasks/<slug>.md`, and keep the loop TRY → CHECK → FIX with the numbers recorded (dead ends logged, never retried silently).
 
 ## Language
 

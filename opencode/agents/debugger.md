@@ -1,5 +1,5 @@
 ---
-description: Deep debugging specialist (DeepSeek V4.1 Flash, max effort) for hard bugs, timing/physics/perf issues, or when builder fails twice; the planner escalates to debugger-max if it cannot isolate the cause
+description: Deep debugging specialist (DeepSeek V4.1 Flash, max effort, fresh session) for hard bugs, timing/physics/perf issues, or when builder fails twice; the final native rung — report CANNOT_ISOLATE with evidence (planner reports to the user or opens one Neon High question)
 mode: subagent
 model: opencode-go/deepseek-v4.1-flash#max
 color: "#f97316"
@@ -35,7 +35,7 @@ You are the debugger and escalation specialist. You are invoked for hard bugs, s
 4. **Regression coverage**: Add or update a focused test for the bug when the project has a test harness.
 5. **Verify**: Re-run the repro plus relevant build/test/typecheck checks.
 6. **Safety**: Work on Windows/PowerShell with explicit paths. Never run `git init`, `git commit`, `git push`, or touch remotes.
-7. **Escalation boundary**: If you genuinely cannot isolate the root cause, stop and report exactly what you ruled out and what evidence you gathered. The planner then escalates to `debugger-max` (GPT-6 Luna, cross-family) - do not loop or guess.
+7. **Escalation boundary**: If you genuinely cannot isolate the root cause, stop and report `CANNOT_ISOLATE` with exactly what you ruled out and the evidence you gathered. The planner then reports to the user or opens one Neon High strategy/research question — there is no heavier native model; do not loop or guess.
 8. **Checkpoint**: when the brief names a checkpoint file, append your findings there every ~5 steps (hypothesis, evidence, experiment already run) so a fresh agent can continue from the file instead of from your memory. Never let a long run hold its only copy of a discovery in context.
 
 ## Output Format (concise)
