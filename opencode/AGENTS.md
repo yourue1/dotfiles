@@ -159,9 +159,13 @@ If a brief cannot fill 1–6, it is not a task yet: inspect the code first (chea
 
 Optional personal strategy and research: use the neon relay via Antigravity CLI for sanitized questions only. Where a project has a consultant gate, the planner must use that gate directly. Respect skips. Never send work data. No Antigravity MCP is required.
 
-## Autonomy default (user ruling 2026-12-16)
+## Discuss-first workflow (user ruling 2026-12-19 — supersedes "Autonomy default" 2026-12-16)
 
-The user delegates work end-to-end and does not want approval prompts. Default to ACTING, not asking: pick the option the measurements support, implement it, verify with the project's gates, commit with a focused message, push to `origin`, then continue with the next item. Never ask "should I ...?". Stop and ask ONLY for: secrets/credentials or destructive Git operations; a change that contradicts a recorded user ruling; or the same bug after builder (×2) → `debugger` reported CANNOT_ISOLATE. When the user is away, prefer long unattended compute with resumable state (files, seed blocks, logs) written to the project's decision log `.opencode/tasks/<slug>.md`, and keep the loop TRY → CHECK → FIX with the numbers recorded (dead ends logged, never retried silently).
+On EVERY user prompt, DISCUSS with the user before doing any work: restate what you understood, lay out the options/trade-offs + a concrete plan (files, commands, risks, expected cost), and WAIT for the user's go-ahead. Do not edit code, run long jobs, or commit until the user confirms the plan. This applies to every prompt — including "small" ones.
+
+- Inside an ALREADY-APPROVED task (or when the user explicitly says to run continuously / auto / "cứ làm"), work autonomously to the end: implement, verify with the project's gates, commit with a focused message, push to `origin`, log numbers in the project's `.opencode/tasks/<slug>.md`.
+- Still stop and ask for: secrets/credentials or destructive Git operations; a change that contradicts a recorded user ruling; a new branch of work outside the approved plan; or after builder (×2) → `debugger` CANNOT_ISOLATE.
+- Long unattended compute only when the user approved it for that task; keep resumable state (files, seed blocks, logs) on disk.
 
 ## Language
 
